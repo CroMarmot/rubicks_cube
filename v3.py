@@ -171,19 +171,17 @@ def dfs(state_path: list[CUBE3D], op_path: list[int], remain: int, stop: int) ->
     return False
 
 
-def solve_steps(cube3d: CUBE3D, stop: int) -> tuple[list[CUBE3D], list[str], float]:
-    """返回 (states, ops, elapsed_seconds_for_this_milestone)"""
+def solve_steps(cube3d: CUBE3D, stop: int) -> tuple[list[CUBE3D], list[str]]:
+    """返回 (states, ops)"""
     states: list[CUBE3D] = [cube3d]
     opidxs: list[int] = [-1]  # 哨兵, 让剪枝在 depth=0 不触发
     dep = 1
-    t0 = time.perf_counter()
     while not dfs(states, opidxs, dep, stop):
         dep += 1
         print(f"  dep = {dep}")
-    elapsed = time.perf_counter() - t0
     ops = [OPS[i][0] for i in opidxs[1:]]
     states = states[:1] + states[1:]  # 保持 states[0] = 输入
-    return states, ops, elapsed
+    return states, ops
 
 
 # ---------- 求解主流程 ----------
@@ -193,11 +191,10 @@ def solve(
     stop: int = 28,
     do_show: bool = False,
     cli_only: bool = False,
-    as_json: bool = False,
 ) -> None:
     valid(cube)
 
-    if not do_show and not cli_only and not as_json:
+    if not do_show and not cli_only:
         matplotlib.use("Agg")
 
     cube3d = arr_to_3d(cube)
@@ -209,18 +206,17 @@ def solve(
     cur_progress = progress(cur)
     global_step = 0
     milestones: list[dict] = []
-    total_dfs_time = 0.0
 
     print(f"[v3] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
 
+    t_dfs_start = time.perf_counter()
     for dst_step in range(1, stop + 1):
         if progress(cur) >= dst_step:
             continue
-        states, ops, m_elapsed = solve_steps(cur, dst_step)
-        total_dfs_time += m_elapsed
+        states, ops = solve_steps(cur, dst_step)
         print(
             f"  progress → {dst_step} [{_progress_desc(dst_step)}]: "
-            f"{len(ops)} 步  = {' '.join(ops)}  ({m_elapsed:.3f}s)"
+            f"{len(ops)} 步  = {' '.join(ops)}"
         )
         milestones.append(
             {
@@ -228,7 +224,6 @@ def solve(
                 "name": _progress_desc(dst_step),
                 "steps": len(ops),
                 "ops": ops,
-                "dfs_seconds": round(m_elapsed, 4),
             }
         )
         for s, name in zip(states[1:], ops):
@@ -238,6 +233,7 @@ def solve(
         cur = states[-1]
         cur_progress = progress(cur)
 
+    total_dfs_time = time.perf_counter() - t_dfs_start
     print(
         f"\n[v3] 完成! 共 {global_step} 步, 最终 progress={cur_progress} "
         f"[{_progress_desc(cur_progress)}], DFS 总耗时 {total_dfs_time:.3f}s"
@@ -256,9 +252,6 @@ def solve(
             f.write("\n")
         f.write("]\n")
     print(f"[v3] JSON 已保存到 {json_path}")
-
-    if as_json:
-        return
 
     if cli_only:
         for snap, t in zip(snapshots, titles):
@@ -290,7 +283,6 @@ def main() -> None:
     )
     parser.add_argument("--cli", action="store_true", help="命令行彩色展开图")
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
-    parser.add_argument("--json", action="store_true", help="只输出 JSON 不存 WebP")
     parser.add_argument("--stop", type=int, default=28, help="求解到第几个 progress 节点 (max 28)")
     args = parser.parse_args()
 
@@ -302,7 +294,6 @@ def main() -> None:
         stop=args.stop,
         do_show=args.show,
         cli_only=args.cli,
-        as_json=args.json,
     )
 
 

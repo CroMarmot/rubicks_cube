@@ -178,39 +178,38 @@ def rotate_back(cube3d: CUBE3D) -> CUBE3D:
 
 # ---------- 魔方操作定义 (v2/v3 共用) ----------
 # 标准魔方 notation: 面名 U/D/L/R/F/B 顺时针; 2 = 180°; ' = 逆时针
-# 顺序刻意与原版一致: U L F R B D
+# 顺序: U D L R F B (同轴的面连续 → ops_axis = (idx//3)//2 直接得到轴)
 OPS: list[tuple[str, callable]] = [
+    # U D L R F B 顺序 (同轴的面连续: U+D 轴0, L+R 轴1, F+B 轴2)
     ("U", rotate_up),
     ("U2", lambda c: rotate_up(rotate_up(c))),
     ("U'", lambda c: rotate_up(rotate_up(rotate_up(c)))),
-    ("L", rotate_left),
-    ("L2", lambda c: rotate_left(rotate_left(c))),
-    ("L'", lambda c: rotate_left(rotate_left(rotate_left(c)))),
-    ("F", rotate_front),
-    ("F2", lambda c: rotate_front(rotate_front(c))),
-    ("F'", lambda c: rotate_front(rotate_front(rotate_front(c)))),
-    ("R", rotate_right),
-    ("R2", lambda c: rotate_right(rotate_right(c))),
-    ("R'", lambda c: rotate_right(rotate_right(rotate_right(c)))),
-    ("B", rotate_back),
-    ("B2", lambda c: rotate_back(rotate_back(c))),
-    ("B'", lambda c: rotate_back(rotate_back(rotate_back(c)))),
     ("D", rotate_down),
     ("D2", lambda c: rotate_down(rotate_down(c))),
     ("D'", lambda c: rotate_down(rotate_down(rotate_down(c)))),
+    ("L", rotate_left),
+    ("L2", lambda c: rotate_left(rotate_left(c))),
+    ("L'", lambda c: rotate_left(rotate_left(rotate_left(c)))),
+    ("R", rotate_right),
+    ("R2", lambda c: rotate_right(rotate_right(c))),
+    ("R'", lambda c: rotate_right(rotate_right(rotate_right(c)))),
+    ("F", rotate_front),
+    ("F2", lambda c: rotate_front(rotate_front(c))),
+    ("F'", lambda c: rotate_front(rotate_front(rotate_front(c)))),
+    ("B", rotate_back),
+    ("B2", lambda c: rotate_back(rotate_back(rotate_back(c)))),
+    ("B'", lambda c: rotate_back(rotate_back(rotate_back(c)))),
 ]
 
-# 每个操作属于哪个面 idx (0=U, 1=L, 2=F, 3=R, 4=B, 5=D)
+# 每个操作属于哪个面 idx (0=U, 1=D, 2=L, 3=R, 4=F, 5=B)
 OPS_FACE = [i // 3 for i in range(len(OPS))]
-# 同轴映射: U+D (轴0), L+R (轴1), F+B (轴2); 用于 v3 剪枝
-_AXIS_MAP = {0: 0, 5: 0, 1: 1, 3: 1, 2: 2, 4: 2}
 
 
 def ops_axis(op_idx: int) -> int:
     """返回操作 idx 所属的同轴组 (0=UD, 1=LR, 2=FB); -1 哨兵返回 -1"""
     if op_idx < 0:
         return -1
-    return _AXIS_MAP[op_idx // 3]
+    return (op_idx // 3) // 2
 
 
 # ---------- matplotlib 绘制 ----------
