@@ -1,11 +1,11 @@
-# v4.1: v4 的 CUBE 优化版 (逻辑不变, DFS 全程用 CUBE + 置换表)
-# 底层 + 第二层 + 顶层 (progress 0-36, 六面齐), 带剪枝优化 (同面跳过 + 同轴乱序跳过)
+# v4: 顶层求解 (顶十字 + 顶面), 基于 CUBE + 置换表
+# progress 0-36 (底层 + 第二层 + 顶层), 同 v3 剪枝优化 (同面跳过 + 同轴乱序跳过)
 #
 # 运行:
-#   uv run v4.1.py --stop 32              # 顶十字完成
-#   uv run v4.1.py --input cube_v3.json   # 读 v3 完整解继续推进
-#   uv run v4.1.py --stop 28              # 只到底层 + 第二层 (cube_v3.json 已是 0 步)
-#   uv run v4.1.py --stop 36              # 顶面 (可能很慢)
+#   uv run v4.py --stop 32              # 顶十字
+#   uv run v4.py --input cube_v3.json   # 读 v3 完整解继续推进
+#   uv run v4.py --stop 28              # 只到底层 + 第二层 (cube_v3.json 已是 0 步)
+#   uv run v4.py --stop 36              # 顶面 (可能很慢)
 import argparse
 import json
 import time
@@ -227,11 +227,11 @@ def solve(
         matplotlib.use("Agg")
 
     n = len(cube[0])
-    print(f"[v4.1] 预计算 sticker 置换表 (n={n}) ...", flush=True)
+    print(f"[v4] 预计算 sticker 置换表 (n={n}) ...", flush=True)
     t_pre0 = time.perf_counter()
     op_perms = precompute_ops(n)
     t_pre = time.perf_counter() - t_pre0
-    print(f"[v4.1] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
+    print(f"[v4] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
 
     snapshots: list[CUBE] = [cube]
     titles: list[str] = ["init"]
@@ -241,7 +241,7 @@ def solve(
     global_step = 0
     milestones: list[dict] = []
 
-    print(f"[v4.1] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
+    print(f"[v4] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
 
     t_dfs_start = time.perf_counter()
     for dst_step in range(1, stop + 1):
@@ -269,7 +269,7 @@ def solve(
 
     total_dfs_time = time.perf_counter() - t_dfs_start
     print(
-        f"\n[v4.1] 完成! 共 {global_step} 步, 最终 progress={cur_progress} "
+        f"\n[v4] 完成! 共 {global_step} 步, 最终 progress={cur_progress} "
         f"[{_progress_desc(cur_progress)}], DFS 总耗时 {total_dfs_time:.3f}s"
     )
 
@@ -285,7 +285,7 @@ def solve(
                 f.write(",")
             f.write("\n")
         f.write("]\n")
-    print(f"[v4.1] JSON 已保存到 {json_path}")
+    print(f"[v4] JSON 已保存到 {json_path}")
 
     # 终端展开输出 (color_print 彩色)
     for snap, t in zip(snapshots, titles):
@@ -311,7 +311,7 @@ def load_cube(path: str) -> CUBE:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v4.1 (CUBE 优化 + 完整求解 0-36)")
+    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v4 (CUBE 优化 + 完整求解 0-36)")
     parser.add_argument(
         "--input", type=str, default=DEFAULT_INPUT, help=f"输入 JSON (默认 {DEFAULT_INPUT})"
     )
@@ -320,7 +320,7 @@ def main() -> None:
     args = parser.parse_args()
 
     cube = load_cube(args.input)
-    print(f"[v4.1] 输入 {args.input} (当前 progress={progress(cube)})")
+    print(f"[v4] 输入 {args.input} (当前 progress={progress(cube)})")
 
     solve(
         cube,
