@@ -1,0 +1,218 @@
+# 魔方通用工具 (v0/v1/v2 共享)
+import math
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+from config import (
+    BLUE,
+    COLOR_LETTER,
+    CUBE,
+    CUBE3D,
+    FACE_COORDS,
+    FACE_DIR,
+    GREEN,
+    MATPLOTLIB_COLORS,
+    ORANGE,
+    RED,
+    WHITE,
+    YELLOW,
+)
+
+# ---- colorama 容错 ----
+try:
+    from colorama import Fore, Style
+    _HAS_COLORAMA = True
+except ImportError:
+    _HAS_COLORAMA = False
+
+
+# ---------- 基础校验 ----------
+def valid(cube) -> None:
+  assert len(cube) == 6
+  n = len(cube[0])
+  for face in cube:
+    assert len(face) == n
+    for row in face:
+      assert len(row) == n
+      for v in row:
+        assert 0 <= v < 6
+
+
+# ---------- 命令行输出 (v0 风格, 颜色字母 R/G/Y/B/O/W) ----------
+def color_print(v: int) -> None:
+  if not _HAS_COLORAMA:
+    print(v, end='')
+    return
+  v2c = {
+      YELLOW: Fore.YELLOW, BLUE: Fore.BLUE, RED: Fore.RED,
+      GREEN: Fore.GREEN, ORANGE: Fore.MAGENTA, WHITE: Fore.WHITE,
+  }
+  print(f'{v2c[v]}{COLOR_LETTER[v]}{Style.RESET_ALL}', end='')
+
+
+def show_arr(cube: CUBE) -> None:
+  """展开图 CLI 输出"""
+  valid(cube)
+  n = len(cube[0])
+  # UP
+  for i in range(n):
+    for _ in range(n):
+      print(' ', end='')
+    for j in range(n):
+      color_print(cube[0][i][j])
+    print()
+  # L F R B
+  for i in range(n):
+    for k in (1, 2, 3, 4):
+      for j in range(n):
+        color_print(cube[k][i][j])
+    print()
+  # DOWN
+  for i in range(n):
+    for _ in range(n):
+      print(' ', end='')
+    for j in range(n):
+      color_print(cube[5][i][j])
+    print()
+
+
+# ---------- 3D 数据结构 ----------
+def set_cube(res: CUBE3D, xyz: list[int], v: tuple[int, list[int]]) -> None:
+  """把一个色块 [color, 方向向量] 放到 xyz 位置上"""
+  x, y, z = xyz
+  if x not in res:
+    res[x] = {}
+  if y not in res[x]:
+    res[x][y] = {}
+  res[x][y][z] = v
+
+
+def arr_to_3d(cube: CUBE) -> CUBE3D:
+  """把 CUBE (6 面展开图) 转成 CUBE3D (3D 字典)"""
+  res: CUBE3D = {}
+  n = len(cube[0])
+  for face_idx in range(6):
+    face_coord = FACE_COORDS[face_idx]
+    face_dir = FACE_DIR[face_idx]
+    for i in range(n):
+      for j in range(n):
+        xyz = face_coord(i, j, n)
+        set_cube(res, xyz, [cube[face_idx][i][j], face_dir])
+  return res
+
+
+def cube3d_to_arr(cube3d: CUBE3D, n=3) -> CUBE:
+  """把 CUBE3D 转回 CUBE (v2 里程碑 --cli 展示用)"""
+  result: CUBE = []
+  for face_coord in FACE_COORDS:
+    face: list[list[int]] = []
+    for i in range(n):
+      row: list[int] = []
+      for j in range(n):
+        x, y, z = face_coord(i, j, n)
+        row.append(cube3d[x][y][z][0])
+      face.append(row)
+    result.append(face)
+  return result
+
+
+# ---------- 旋转 ----------
+def rotateX(xyz: list[int]) -> list[int]:
+  """绕 X 轴顺时针 90°"""
+  return np.matmul(np.array([xyz]), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]]))[0]
+
+
+def rotateY(xyz: list[int]) -> list[int]:
+  """绕 Y 轴顺时针 90°"""
+  return np.matmul(np.array([xyz]), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]))[0]
+
+
+def rotateZ(xyz: list[int]) -> list[int]:
+  """绕 Z 轴顺时针 90°"""
+  return np.matmul(np.array([xyz]), np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]))[0]
+
+
+def rotateFilter(cube3d: CUBE3D, filt, rotate_fn) -> CUBE3D:
+  """对满足 filt(x,y,z) 的格子应用 rotate_fn"""
+  res: CUBE3D = {}
+  for x, yzv in cube3d.items():
+    for y, zv in yzv.items():
+      for z, v in zv.items():
+        if filt(x, y, z):
+          set_cube(res, rotate_fn([x, y, z]), [v[0], rotate_fn(v[1])])
+        else:
+          set_cube(res, [x, y, z], v)
+  return res
+
+
+# 6 个面的旋转函数
+def rotate_up(cube3d: CUBE3D) -> CUBE3D:
+  return rotateFilter(cube3d, lambda x, y, z: z > 0, rotateZ)
+def rotate_down(cube3d: CUBE3D) -> CUBE3D:
+  return rotateFilter(cube3d, lambda x, y, z: z < 0, rotateZ)
+def rotate_left(cube3d: CUBE3D) -> CUBE3D:
+  return rotateFilter(cube3d, lambda x, y, z: y < 0, rotateY)
+def rotate_right(cube3d: CUBE3D) -> CUBE3D:
+  return rotateFilter(cube3d, lambda x, y, z: y > 0, rotateY)
+def rotate_front(cube3d: CUBE3D) -> CUBE3D:
+  return rotateFilter(cube3d, lambda x, y, z: x > 0, rotateX)
+def rotate_back(cube3d: CUBE3D) -> CUBE3D:
+  return rotateFilter(cube3d, lambda x, y, z: x < 0, rotateX)
+
+
+# ---------- matplotlib 绘制 ----------
+def draw_cube_3d(ax, cube_3d: CUBE3D, title: str) -> None:
+  """把一个 CUBE3D 画到给定 3d axes 上"""
+  colors = MATPLOTLIB_COLORS
+  for x, yzv in cube_3d.items():
+    for y, zv in yzv.items():
+      for z, v in zv.items():
+        c, dxyz = v
+        dx, dy, dz = dxyz
+        if dx == 0:
+          X = np.array([[x, x], [x, x]])
+          Y = np.array([[y - 1, y + 1], [y - 1, y + 1]])
+          Z = np.array([[z - 1, z - 1], [z + 1, z + 1]])
+        elif dy == 0:
+          X = np.array([[x - 1, x + 1], [x - 1, x + 1]])
+          Y = np.array([[y, y], [y, y]])
+          Z = np.array([[z - 1, z - 1], [z + 1, z + 1]])
+        elif dz == 0:
+          X = np.array([[x - 1, x + 1], [x - 1, x + 1]])
+          Y = np.array([[y - 1, y - 1], [y + 1, y + 1]])
+          Z = np.array([[z, z], [z, z]])
+        ax.plot_surface(X, Y, Z, color=colors[c])
+  ax.set_title(title, fontsize=10)
+  ax.set_box_aspect((1, 1, 1))
+  ax.axis('off')
+
+
+def show_3ds(cube_3ds: list[CUBE3D], titles: list[str] | None = None,
+             save_path: str | None = None, do_show: bool = False) -> None:
+  """通用 3D 网格展示; 始终 N×N 正方形布局 (N = ceil(sqrt(cnt)))"""
+  cnt = len(cube_3ds)
+  if cnt == 0:
+    return
+  # 整数平方根 → 保证 N×N 总格子数 ≥ cnt, 最终大图是正方形
+  n = max(1, math.ceil(math.sqrt(cnt)))
+  rows = cols = n
+  fig = plt.figure(figsize=(4 * n, 4 * n))
+
+  for i in range(cnt):
+    ax = fig.add_subplot(rows, cols, i + 1, projection='3d')
+    t = titles[i] if titles and i < len(titles) else f'#{i}'
+    draw_cube_3d(ax, cube_3ds[i], t)
+
+  # 空位隐藏
+  for i in range(cnt, rows * cols):
+    ax = fig.add_subplot(rows, cols, i + 1)
+    ax.axis('off')
+
+  fig.tight_layout()
+  if save_path:
+    fig.savefig(save_path, dpi=120, bbox_inches='tight')
+    print(f'[utils] 图片已保存到 {save_path}')
+  if do_show:
+    plt.show()
+  plt.close(fig)
