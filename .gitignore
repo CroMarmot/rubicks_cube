@@ -8,3 +8,8 @@ wheels/
 
 # Virtual environments
 .venv
+
+# --- Rubik cube intermediate outputs (带进度号的中间态) ---
+# 保留最终态: cube_v1.webp / cube_v2.webp / cube_v2.json / cube_v3.webp / cube_v3.json
+# 忽略中间态: cube_v2.4.webp / cube_v3.13.json (版本号后又多了一个 .xxx.)
+cube_v*.*.*

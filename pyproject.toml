@@ -1,7 +1,7 @@
 [project]
 name = "cube"
 version = "0.1.0"
-description = "Add your description here"
+description = "Rubik cube DFS solver with milestone-wise refinement"
 readme = "README.md"
 authors = [
     { name = "YeXiaoRain", email = "yexiaorain@gmail.com" }
@@ -11,4 +11,33 @@ dependencies = [
     "colorama>=0.4.6",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
+]
+dev-dependencies = [
+    "ruff>=0.17",
+]
+
+# ---- ruff format + lint ----
+# 运行:
+#   ruff format .       # 自动格式化 (含 KV 字典一行一个)
+#   ruff check --fix .  # 自动 lint 修复
+#   ruff check .        # 仅检查
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+select = [
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade (3.12+ type 关键字)
+]
+ignore = [
+    "PLR2004",  # Magic value (魔方 6 面 4 条边等是有意常量)
+    "PLR0912",  # Too many branches (progress 函数逻辑分支多是魔方特性)
+    "RUF002",   # Docstring 含 × 乘号
+    "RUF003",   # Comment 含 × 乘号
 ]

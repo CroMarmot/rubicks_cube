@@ -4,8 +4,8 @@ from utils import show_arr, valid
 
 
 def solve(cube: CUBE) -> None:
-  valid(cube)
-  show_arr(cube)
+    valid(cube)
+    show_arr(cube)
 
 
 solve(DEMO_CUBE)
