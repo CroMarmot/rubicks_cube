@@ -140,7 +140,7 @@ def dfs(
     op_path: list[int],
     remain: int,
     stop: int,
-    op_perms: dict[str, tuple[int, ...]],
+    op_perms: list[tuple[str, tuple[int, ...]]],
 ) -> bool:
     if progress(state_path[-1]) >= stop:
         return True
@@ -161,8 +161,8 @@ def dfs(
         if cur_axis == last_axis and idx > last_idx:
             continue
 
-        name, _ = OPS[idx]
-        state_path.append(apply_perm(state_path[-1], op_perms[name]))
+        _, perm = op_perms[idx]
+        state_path.append(apply_perm(state_path[-1], perm))
         op_path.append(idx)
         if dfs(state_path, op_path, remain - 1, stop, op_perms):
             return True
@@ -174,7 +174,7 @@ def dfs(
 def solve_steps(
     cube: CUBE,
     stop: int,
-    op_perms: dict[str, tuple[int, ...]],
+    op_perms: list[tuple[str, tuple[int, ...]]],
 ) -> tuple[list[CUBE], list[str]]:
     """返回 (states, ops)"""
     states: list[CUBE] = [cube]

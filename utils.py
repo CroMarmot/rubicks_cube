@@ -278,17 +278,19 @@ def unflatten(flat: list[int], n: int = 3) -> CUBE:
     return cube
 
 
-def precompute_ops(n: int = 3) -> dict[str, tuple[int, ...]]:
+def precompute_ops(n: int = 3) -> list[tuple[str, tuple[int, ...]]]:
     """
     对 OPS 中每个操作, 预计算 sticker 置换表.
-    返回 dict: op_name -> perm_tuple, 其中 perm[new_sid] = old_sid
+    返回 list[tuple[str, tuple[int, ...]]] —— 和 OPS 顺序、长度完全对齐,
+    每个元素是 (op_name, perm_tuple), perm[new_sid] = old_sid
     (flat_new[i] = flat_old[perm[i]])
+    调用方可以直接按 idx: op_perms[i][1] 拿置换表.
     """
     id_cube3d = arr_to_3d(build_id_cube(n))
-    perms: dict[str, tuple[int, ...]] = {}
+    perms: list[tuple[str, tuple[int, ...]]] = []
     for name, op in OPS:
         new_cube = cube3d_to_arr(op(id_cube3d), n=n)
-        perms[name] = tuple(flatten(new_cube))
+        perms.append((name, tuple(flatten(new_cube))))
     return perms
 
 
