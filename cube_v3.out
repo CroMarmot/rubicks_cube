@@ -1,0 +1,396 @@
+time uv run v3.1.py 
+[v3.1] 输入 cube_v2.json (当前 progress=8)
+[v3.1] 预计算 sticker 置换表 (n=3) ...
+[v3.1] 预计算完成, 耗时 7.9 ms, 共 18 个操作
+[v3.1] 开始求解, 目标 stop=28 (底层 + 第二层全完成)
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  progress → 9 [progress=9]: 5 步  = L2 U2 L' U2 L2
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  progress → 14 [progress=14]: 5 步  = D R2 D' U' F2
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  dep = 6
+  progress → 19 [progress=19]: 6 步  = U2 F2 U2 F' U2 F2
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  dep = 6
+  dep = 7
+  progress → 20 [progress=20]: 7 步  = L2 D2 F D2 L2 U2 B2
+  progress → 24 [progress=24]: 1 步  = U'
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  dep = 6
+  dep = 7
+  progress → 25 [progress=25]: 7 步  = L' F2 D R D' F2 L
+
+[v3.1] 完成! 共 31 步, 最终 progress=28 [底层 + 第二层全完成], DFS 总耗时 895.741s
+[v3.1] JSON 已保存到 cube_v3.json
+
+=== init  (progress=8 底层完成) ===
+   RYO
+   RYO
+   ORR
+YGYGYYBBBYBG
+RBYGRGOGOYOB
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #1  L2  (progress=3 底面十字-前左后) ===
+   WYO
+   WYO
+   WRR
+BBBOYYBBBYBR
+YBRBRGOGOYOG
+YGYGRRGGGOOG
+   RWW
+   RWW
+   OWW
+
+=== #2  U2  (progress=3 底面十字-前左后) ===
+   RRW
+   OYW
+   OYW
+BBBYBRBBBOYY
+YBRBRGOGOYOG
+YGYGRRGGGOOG
+   RWW
+   RWW
+   OWW
+
+=== #3  L'  (progress=3 底面十字-前左后) ===
+   GRW
+   GYW
+   YYW
+YYBRBRBBBOYO
+GBBORGOGOYOR
+YRBORRGGGOOR
+   YWW
+   BWW
+   GWW
+
+=== #4  U2  (progress=3 底面十字-前左后) ===
+   WYY
+   WYG
+   WRG
+BBBOYOYYBRBR
+GBBORGOGOYOR
+YRBORRGGGOOR
+   YWW
+   BWW
+   GWW
+
+=== #5  L2  (progress=13 第二层 1/4) ===
+   YYY
+   BYG
+   GRG
+BRYRYOYYBRBO
+BBGRRGOGOYOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #6  D  (progress=0 初始状态) ===
+   YYY
+   BYG
+   GRG
+BRYRYOYYBRBO
+BBGRRGOGOYOO
+OOOBBBRRRGGG
+   WWW
+   WWW
+   WWW
+
+=== #7  R2  (progress=0 初始状态) ===
+   YYW
+   BYW
+   GRW
+BRYRYGRRRBBO
+BBGRRYOGOGOO
+OOOBBRBYYOGG
+   WWY
+   WWG
+   WWG
+
+=== #8  D'  (progress=3 底面十字-前左后) ===
+   YYW
+   BYW
+   GRW
+BRYRYGRRRBBO
+BBGRRYOGOGOO
+BBRBYYOGGOOO
+   YGG
+   WWW
+   WWW
+
+=== #9  U'  (progress=3 底面十字-前左后) ===
+   GBY
+   RYY
+   WWW
+RYGRRRBBOBRY
+BBGRRYOGOGOO
+BBRBYYOGGOOO
+   YGG
+   WWW
+   WWW
+
+=== #10  F2  (progress=18 第二层 2/4) ===
+   GBY
+   RYY
+   GGY
+RYOYYBRBOBRY
+BBOYRRGGOGOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #11  U2  (progress=18 第二层 2/4) ===
+   YGG
+   YYR
+   YBG
+RBOBRYRYOYYB
+BBOYRRGGOGOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #12  F2  (progress=3 底面十字-前左后) ===
+   YGG
+   YYR
+   WWW
+RBGRRRBYOYYB
+BBGRRYOGOGOO
+BBRYRBOGGOOO
+   GBY
+   WWW
+   WWW
+
+=== #13  U2  (progress=3 底面十字-前左后) ===
+   WWW
+   RYY
+   GGY
+BYOYYBRBGRRR
+BBGRRYOGOGOO
+BBRYRBOGGOOO
+   GBY
+   WWW
+   WWW
+
+=== #14  F'  (progress=3 底面十字-前左后) ===
+   WWW
+   RYY
+   ROO
+BYYBYBYBGRRR
+BBGYRRBGOGOO
+BBGYRYGGGOOO
+   OGR
+   WWW
+   WWW
+
+=== #15  U2  (progress=3 底面十字-前左后) ===
+   OOR
+   YYR
+   WWW
+YBGRRRBYYBYB
+BBGYRRBGOGOO
+BBGYRYGGGOOO
+   OGR
+   WWW
+   WWW
+
+=== #16  F2  (progress=19 progress=19) ===
+   OOR
+   YYR
+   RGO
+YBGYRYGYYBYB
+BBBRRYGGOGOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #17  L2  (progress=3 底面十字-前左后) ===
+   WOR
+   WYR
+   WGO
+BBBORYGYYBYR
+BBBORYGGOGOR
+GBYBRRGGGOOY
+   OWW
+   YWW
+   RWW
+
+=== #18  D2  (progress=0 初始状态) ===
+   WOR
+   WYR
+   WGO
+BBBORYGYYBYR
+BBBORYGGOGOR
+GGGOOYGBYBRR
+   WWR
+   WWY
+   WWO
+
+=== #19  F  (progress=0 初始状态) ===
+   WOR
+   WYR
+   GBB
+BBWOOOWYYBYR
+BBWORRGGOGOR
+GGRYYYOBYBRR
+   GGG
+   WWY
+   WWO
+
+=== #20  D2  (progress=2 底面十字-前后) ===
+   WOR
+   WYR
+   GBB
+BBWOOOWYYBYR
+BBWORRGGOGOR
+OBYBRRGGRYYY
+   OWW
+   YWW
+   GGG
+
+=== #21  L2  (progress=3 底面十字-前左后) ===
+   OOR
+   YYR
+   GBB
+YBOYOOWYYBYB
+WBBRRRGGOGOO
+WBBRRRGGRYYO
+   WWW
+   WWW
+   GGG
+
+=== #22  U2  (progress=3 底面十字-前左后) ===
+   BBG
+   RYY
+   ROO
+WYYBYBYBOYOO
+WBBRRRGGOGOO
+WBBRRRGGRYYO
+   WWW
+   WWW
+   GGG
+
+=== #23  B2  (progress=23 第二层 3/4) ===
+   OOR
+   RYY
+   ROO
+GYYBYBYBGYGY
+BBBRRRGGGYOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #24  U'  (progress=24 progress=24) ===
+   RRO
+   OYO
+   OYR
+BYBYBGYGYGYY
+BBBRRRGGGYOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #25  L'  (progress=3 底面十字-前左后) ===
+   ORO
+   OYO
+   YYR
+BBBRBGYGYGYW
+BBYORRGGGYOW
+BBBORRGGGOOW
+   YWW
+   RWW
+   RWW
+
+=== #26  F2  (progress=2 底面十字-前后) ===
+   ORO
+   OYO
+   WWY
+BBGRROBGYGYW
+BBGRROYGGYOW
+BBYGBRBGGOOW
+   RYY
+   RWW
+   RWW
+
+=== #27  D  (progress=0 初始状态) ===
+   ORO
+   OYO
+   WWY
+BBGRROBGYGYW
+BBGRROYGGYOW
+OOWBBYGBRBGG
+   RRR
+   WWY
+   WWY
+
+=== #28  R  (progress=0 初始状态) ===
+   ORO
+   OYO
+   WWY
+BBGRRRGYBYYW
+BBGRRYBGGOOW
+OOWBBYRGYOGG
+   RRB
+   WWY
+   WWG
+
+=== #29  D'  (progress=2 底面十字-前后) ===
+   ORO
+   OYO
+   WWY
+BBGRRRGYBYYW
+BBGRRYBGGOOW
+BBYRGYOGGOOW
+   BYG
+   RWW
+   RWW
+
+=== #30  F2  (progress=3 底面十字-前左后) ===
+   ORO
+   OYO
+   GYB
+BBOYGRYYBYYW
+BBBYRRGGGOOW
+BBGRRRGGGOOW
+   YWW
+   RWW
+   RWW
+
+=== #31  L  (progress=28 底层 + 第二层全完成) ===
+   YRO
+   YYO
+   RYB
+OBGYGRYYBYYG
+BBBRRRGGGOOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+[utils] 图片已保存到 cube_v3.webp
+
+real    15m1.379s
+user    15m1.625s
+sys     0m0.193s
