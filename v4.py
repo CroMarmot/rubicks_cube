@@ -1,402 +1,333 @@
-from typing import Any, Dict, List, Tuple
-import numpy as np
-import matplotlib.pyplot as plt
-
-#  U
-# LFRB
-#  D
-
-#  0
-# 1234
-#  5
-
-#   黄
-# 蓝红绿橙
-#   白
-YELLOW = 0
-BLUE = 1
-RED = 2
-GREEN = 3
-ORANGE = 4
-WHITE = 5
-
-CUBE = List[List[List[int]]]  # ULFRBD
-# [x][y][z] => (color,xyz扩展方向)
-CUBE3DCOLOR = Dict[int, Dict[int, Dict[int, int]]]
-CUBE3DSURFACE = Dict[int, Dict[int, Dict[int, List[int]]]]
-
-
-def valid(cube) -> None:
-  assert len(cube) == 6
-  n = len(cube[0])
-  for face in cube:
-    assert len(face) == n
-    for row in face:
-      assert len(row) == n
-      for v in row:
-        assert 0 <= v and v < 6
-
-
-def show_3ds(cube_3ds: List[CUBE3DCOLOR], cube_3d_surface: CUBE3DSURFACE) -> None:
-  cnt = len(cube_3ds)
-  row = max(int(cnt**0.5), 1)
-  col = cnt//row + int((cnt % row) != 0)
-  fig = plt.figure()
-  colors = ['#FFFF00', '#0000FF', '#FF0000', '#00FF00', '#FF681F', '#FFFFFF']
-
-  for i in range(cnt):
-    cube_3d = cube_3ds[i]
-    ax = fig.add_subplot(row, col, i+1, projection='3d')
-
-    for x, yzv in cube_3d.items():
-      for y, zv in yzv.items():
-        for z, c in zv.items():
-          dx, dy, dz = cube_3d_surface[x][y][z]
-          if dx == 0:
-            X = np.array([[x, x], [x, x]])
-            Y = np.array([[y-1, y+1], [y-1, y+1]])
-            Z = np.array([[z-1, z-1], [z+1, z+1]])
-          elif dy == 0:
-            X = np.array([[x-1, x+1], [x-1, x+1]])
-            Y = np.array([[y, y], [y, y]])
-            Z = np.array([[z-1, z-1], [z+1, z+1]])
-          elif dz == 0:
-            X = np.array([[x-1, x+1], [x-1, x+1]])
-            Y = np.array([[y-1, y-1], [y+1, y+1]])
-            Z = np.array([[z, z], [z, z]])
-          ax.plot_surface(
-              X, Y, Z, color=colors[c])
-
-  plt.show()
-
-
-def set_cube(res: CUBE3DSURFACE | CUBE3DCOLOR, xyz: List[int], v: Any) -> None:
-  x, y, z = xyz
-  if x not in res:
-    res[x] = {}
-  if y not in res[x]:
-    res[x][y] = {}
-
-  res[x][y][z] = v
-
-
-def _up(i, j, n=3) -> List[int]:
-  return [2 * i - (n - 1), 2 * j - (n - 1), + n]
-
-
-def _left(i, j, n=3) -> List[int]:
-  return [2 * j - (n - 1), -n, (n - 1) - 2 * i]
-
-
-def _front(i, j, n=3) -> List[int]:
-  return [+n, 2 * j - (n - 1), (n - 1) - 2 * i]
-
-
-def _right(i, j, n=3) -> List[int]:
-  return [(n - 1) - 2 * j, +n, (n - 1) - 2 * i]
-
-
-def _back(i, j, n=3) -> List[int]:
-  return [-n, (n - 1) - 2 * j, (n - 1) - 2 * i]
-
-
-def _down(i, j, n=3) -> List[int]:
-  return [(n - 1) - 2 * i, 2 * j - (n - 1), - n]
-
-
-def arr_to_3d(cube: CUBE) -> CUBE3DCOLOR:
-  res: CUBE3DCOLOR = {}
-
-  n = len(cube[0])
-  for i in range(n):
-    for j in range(n):
-      set_cube(res, _up(i, j, n), cube[0][i][j])  # UP
-      set_cube(res, _left(i, j, n), cube[1][i][j])  # LEFT
-      set_cube(res, _front(i, j, n), cube[2][i][j])  # FRONT
-      set_cube(res, _right(i, j, n), cube[3][i][j])  # RIGHT
-      set_cube(res, _back(i, j, n), cube[4][i][j])  # BACK
-      set_cube(res, _down(i, j, n), cube[5][i][j])  # DOWN
-  return res
-
-
-def rotateX(xyz: List[int]) -> List[int]:  # 绕着X轴转
-  return np.matmul(np.array([xyz]), np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]]))[0]
-
-
-def rotateY(xyz: List[int]) -> List[int]:  # 绕着Y轴转
-  return np.matmul(np.array([xyz]), np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]))[0]
-
-
-def rotateZ(xyz: List[int]) -> List[int]:  # 绕着Z轴转
-  return np.matmul(np.array([xyz]), np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]))[0]
-
-
-def rotateFilter(cube3d: CUBE3DCOLOR, filter, rotateFn) -> CUBE3DCOLOR:
-  res = {}
-  for x, yzv in cube3d.items():
-    for y, zv in yzv.items():
-      for z, v in zv.items():
-        # filter() return 'need rotate'
-        set_cube(res, rotateFn([x, y, z]) if filter(x, y, z) else [x, y, z], v)
-  return res
-
-
-def rotateFront(cube): return rotateFilter(
-    cube, lambda x, y, z: x > 0, rotateX)
-
-
-def rotateBack(cube): return rotateFilter(cube, lambda x, y, z: x < 0, rotateX)
-def rotateLeft(cube): return rotateFilter(cube, lambda x, y, z: y < 0, rotateY)
-def rotateRight(cube): return rotateFilter(
-    cube, lambda x, y, z: y > 0, rotateY)
-
-
-def rotateUp(cube): return rotateFilter(cube, lambda x, y, z: z > 0, rotateZ)
-def rotateDown(cube): return rotateFilter(cube, lambda x, y, z: z < 0, rotateZ)
-
-
-def progress(cube3d: CUBE3DCOLOR) -> int:  # 只针对3阶魔方
-  p = 0
-
-  def c(xyz: List[int]) -> int:
-    x, y, z = xyz
-    return cube3d[x][y][z]
-  # 底面 十字
-  if c(_left(2, 1)) == c(_left(1, 1)) and c(_down(1, 0)) == c(_down(1, 1)):
-    p += 1
-  if c(_front(2, 1)) == c(_front(1, 1)) and c(_down(0, 1)) == c(_down(1, 1)):
-    p += 1
-  if c(_right(2, 1)) == c(_right(1, 1)) and c(_down(1, 2)) == c(_down(1, 1)):
-    p += 1
-  if c(_back(2, 1)) == c(_back(1, 1)) and c(_down(2, 1)) == c(_down(1, 1)):
-    p += 1
-  if p != 4:
-    return p
-
-  # 底面4角
-  if c(_left(2, 2)) == c(_left(1, 1)) and c(_front(2, 0)) == c(_front(1, 1)) and c(_down(0, 0)) == c(_down(1, 1)):
-    p += 1
-
-  if c(_front(2, 2)) == c(_front(1, 1)) and c(_right(2, 0)) == c(_right(1, 1)) and c(_down(0, 2)) == c(_down(1, 1)):
-    p += 1
-
-  if c(_right(2, 2)) == c(_right(1, 1)) and c(_back(2, 0)) == c(_back(1, 1)) and c(_down(2, 2)) == c(_down(1, 1)):
-    p += 1
-
-  if c(_back(2, 2)) == c(_back(1, 1)) and c(_left(2, 0)) == c(_left(1, 1)) and c(_down(2, 0)) == c(_down(1, 1)):
-    p += 1
-
-  if p != 8:
-    return p
-
-  # 第二层4个棱, 这里通过5 > 1+1+1+1 保证了 完成的棱 大于 所有的半步状态
-  if c(_left(1, 2)) == c(_left(1, 1)) and c(_front(1, 0)) == c(_front(1, 1)):
-    p += 5
-
-  if c(_front(1, 2)) == c(_front(1, 1)) and c(_right(1, 0)) == c(_right(1, 1)):
-    p += 5
-
-  if c(_right(1, 2)) == c(_right(1, 1)) and c(_back(1, 0)) == c(_back(1, 1)):
-    p += 5
-
-  if c(_back(1, 2)) == c(_back(1, 1)) and c(_left(1, 0)) == c(_left(1, 1)):
-    p += 5
-
-  # 第二层 中间半步状态
-  if c(_left(0, 1)) == c(_left(1, 1)) and c(_up(1, 0)) == c(_front(1, 1)):
-    p += 1
-
-  if c(_front(0, 1)) == c(_front(1, 1)) and c(_up(2, 1)) == c(_right(1, 1)):
-    p += 1
-
-  if c(_right(0, 1)) == c(_right(1, 1)) and c(_up(1, 2)) == c(_back(1, 1)):
-    p += 1
-
-  if c(_back(0, 1)) == c(_back(1, 1)) and c(_up(0, 1)) == c(_left(1, 1)):
-    p += 1
-
-  if p != 28:
-    return p
-
-  # 顶十字
-  if c(_up(0, 1)) == c(_up(1, 1)):
-    p += 1
-
-  if c(_up(1, 0)) == c(_up(1, 1)):
-    p += 1
-
-  if c(_up(1, 2)) == c(_up(1, 1)):
-    p += 1
-
-  if c(_up(2, 1)) == c(_up(1, 1)):
-    p += 1
-
-  if p != 32:
-    return p
-
-  # 顶面
-  if c(_up(0, 0)) == c(_up(1, 1)):
-    p += 1
-
-  if c(_up(0, 2)) == c(_up(1, 1)):
-    p += 1
-
-  if c(_up(2, 0)) == c(_up(1, 1)):
-    p += 1
-
-  if c(_up(2, 2)) == c(_up(1, 1)):
-    p += 1
-
-  if p != 36:
-    return p
-
-  return p
-
-
-def rotateMidX(cube): return rotateFilter(
-    cube, lambda x, y, z: x == 0, rotateX)
-
-
-def rotateMidY(cube): return rotateFilter(
-    cube, lambda x, y, z: y == 0, rotateY)
-
-
-def rotateMidZ(cube): return rotateFilter(
-    cube, lambda x, y, z: z == 0, rotateZ)
-
-
-def two(fn):
-  return lambda x: fn(fn(x))
-
-
-def three(fn):
-  return lambda x: fn(fn(fn(x)))
-
-
-ops = [
-    rotateUp, two(rotateUp), three(rotateUp),
-    rotateDown, two(rotateDown), three(rotateDown),
-    # rotateMidZ, two(rotateMidZ), three(rotateMidZ),
-
-    rotateLeft, two(rotateLeft), three(rotateLeft),
-    rotateRight, two(rotateRight), three(rotateRight),
-    # rotateMidY, two(rotateMidY), three(rotateMidY),
-
-    rotateFront, two(rotateFront), three(rotateFront),
-    rotateBack, two(rotateBack), three(rotateBack),
-    # rotateMidX, two(rotateMidX), three(rotateMidX),
-]
-
-
-def dfs(res: List[CUBE3DCOLOR], opidxs: List[int], remain: int, stop: int) -> bool:
-  if progress(res[-1]) >= stop:
-    return True
-  if remain <= 0:  # 迭代加深
+# v4.1: v4 的 CUBE 优化版 (逻辑不变, DFS 全程用 CUBE + 置换表)
+# 底层 + 第二层 + 顶层 (progress 0-36, 六面齐), 带剪枝优化 (同面跳过 + 同轴乱序跳过)
+#
+# 运行:
+#   uv run v4.1.py --stop 32              # 顶十字完成
+#   uv run v4.1.py --input cube_v3.json   # 读 v3 完整解继续推进
+#   uv run v4.1.py --stop 28              # 只到底层 + 第二层 (cube_v3.json 已是 0 步)
+#   uv run v4.1.py --stop 36              # 顶面 (可能很慢)
+import argparse
+import json
+import time
+from pathlib import Path
+
+import matplotlib
+
+from config import (
+    CUBE,
+    FACE_BACK,
+    FACE_DOWN,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
+)
+from utils import (
+    OPS,
+    OPS_FACE,
+    apply_perm,
+    arr_to_3d,
+    ops_axis,
+    precompute_ops,
+    show_3ds,
+    show_arr,
+    valid,
+)
+
+# 默认输入文件 (v3 完整解, progress=28, 底层 + 第二层已完成)
+DEFAULT_INPUT = "cube_v3.json"
+
+# 里程碑描述 (只列关键点, 中间态不用名字)
+_PROGRESS_NAME: dict[int, str] = {
+    0: "初始状态",
+    1: "底面十字-前边",
+    2: "底面十字-前后",
+    3: "底面十字-前左后",
+    4: "底面十字 (四边齐)",
+    5: "底面四角-前左",
+    6: "底面四角-前左前右",
+    7: "底面四角-前三",
+    8: "底层完成",
+    28: "底层 + 第二层全完成",
+    32: "顶十字",
+    36: "顶面",
+}
+
+
+def _progress_desc(p: int) -> str:
+    return _PROGRESS_NAME.get(p, f"progress={p}")
+
+
+# 写死的输出文件
+OUT_FILE = "cube_v4.webp"
+OUT_JSON = "cube_v4.json"
+
+
+# ---------- progress (完整 0-36, CUBE 版) ----------
+def progress(cube: CUBE) -> int:
+    """只针对 3 阶魔方; 返回已完成的里程碑计数, 范围 0-36"""
+    p = 0
+
+    def c(face: int, i: int, j: int) -> int:
+        return cube[face][i][j]
+
+    # ========== 底面十字 (0-4) ==========
+    if c(FACE_LEFT, 2, 1) == c(FACE_LEFT, 1, 1) and c(FACE_DOWN, 1, 0) == c(FACE_DOWN, 1, 1):
+        p += 1
+    if c(FACE_FRONT, 2, 1) == c(FACE_FRONT, 1, 1) and c(FACE_DOWN, 0, 1) == c(FACE_DOWN, 1, 1):
+        p += 1
+    if c(FACE_RIGHT, 2, 1) == c(FACE_RIGHT, 1, 1) and c(FACE_DOWN, 1, 2) == c(FACE_DOWN, 1, 1):
+        p += 1
+    if c(FACE_BACK, 2, 1) == c(FACE_BACK, 1, 1) and c(FACE_DOWN, 2, 1) == c(FACE_DOWN, 1, 1):
+        p += 1
+    if p != 4:
+        return p
+
+    # ========== 底面四角 (5-8) ==========
+    if (
+        c(FACE_LEFT, 2, 2) == c(FACE_LEFT, 1, 1)
+        and c(FACE_FRONT, 2, 0) == c(FACE_FRONT, 1, 1)
+        and c(FACE_DOWN, 0, 0) == c(FACE_DOWN, 1, 1)
+    ):
+        p += 1
+    if (
+        c(FACE_FRONT, 2, 2) == c(FACE_FRONT, 1, 1)
+        and c(FACE_RIGHT, 2, 0) == c(FACE_RIGHT, 1, 1)
+        and c(FACE_DOWN, 0, 2) == c(FACE_DOWN, 1, 1)
+    ):
+        p += 1
+    if (
+        c(FACE_RIGHT, 2, 2) == c(FACE_RIGHT, 1, 1)
+        and c(FACE_BACK, 2, 0) == c(FACE_BACK, 1, 1)
+        and c(FACE_DOWN, 2, 2) == c(FACE_DOWN, 1, 1)
+    ):
+        p += 1
+    if (
+        c(FACE_BACK, 2, 2) == c(FACE_BACK, 1, 1)
+        and c(FACE_LEFT, 2, 0) == c(FACE_LEFT, 1, 1)
+        and c(FACE_DOWN, 2, 0) == c(FACE_DOWN, 1, 1)
+    ):
+        p += 1
+    if p != 8:
+        return p
+
+    # ========== 第二层 (9-28) ==========
+    # 第二层 4 个棱 (每个归位 +5 分, 5 > 4 保证"归位棱数 > 半步状态数")
+    if c(FACE_LEFT, 1, 2) == c(FACE_LEFT, 1, 1) and c(FACE_FRONT, 1, 0) == c(FACE_FRONT, 1, 1):
+        p += 5
+    if c(FACE_FRONT, 1, 2) == c(FACE_FRONT, 1, 1) and c(FACE_RIGHT, 1, 0) == c(FACE_RIGHT, 1, 1):
+        p += 5
+    if c(FACE_RIGHT, 1, 2) == c(FACE_RIGHT, 1, 1) and c(FACE_BACK, 1, 0) == c(FACE_BACK, 1, 1):
+        p += 5
+    if c(FACE_BACK, 1, 2) == c(FACE_BACK, 1, 1) and c(FACE_LEFT, 1, 0) == c(FACE_LEFT, 1, 1):
+        p += 5
+
+    # 第二层中间半步状态 (每个 +1 分)
+    if c(FACE_LEFT, 0, 1) == c(FACE_LEFT, 1, 1) and c(FACE_UP, 1, 0) == c(FACE_FRONT, 1, 1):
+        p += 1
+    if c(FACE_FRONT, 0, 1) == c(FACE_FRONT, 1, 1) and c(FACE_UP, 2, 1) == c(FACE_RIGHT, 1, 1):
+        p += 1
+    if c(FACE_RIGHT, 0, 1) == c(FACE_RIGHT, 1, 1) and c(FACE_UP, 1, 2) == c(FACE_BACK, 1, 1):
+        p += 1
+    if c(FACE_BACK, 0, 1) == c(FACE_BACK, 1, 1) and c(FACE_UP, 0, 1) == c(FACE_LEFT, 1, 1):
+        p += 1
+    if p != 28:
+        return p
+
+    # ========== 顶十字 (29-32) ==========
+    if c(FACE_UP, 0, 1) == c(FACE_UP, 1, 1):
+        p += 1
+    if c(FACE_UP, 1, 0) == c(FACE_UP, 1, 1):
+        p += 1
+    if c(FACE_UP, 1, 2) == c(FACE_UP, 1, 1):
+        p += 1
+    if c(FACE_UP, 2, 1) == c(FACE_UP, 1, 1):
+        p += 1
+    if p != 32:
+        return p
+
+    # ========== 顶面 (33-36) ==========
+    if c(FACE_UP, 0, 0) == c(FACE_UP, 1, 1):
+        p += 1
+    if c(FACE_UP, 0, 2) == c(FACE_UP, 1, 1):
+        p += 1
+    if c(FACE_UP, 2, 0) == c(FACE_UP, 1, 1):
+        p += 1
+    if c(FACE_UP, 2, 2) == c(FACE_UP, 1, 1):
+        p += 1
+
+    return p  # 36 = 顶面
+
+
+# ---------- DFS (同 v3 剪枝: 同面跳过 + 同轴乱序跳过, 逻辑不变, CUBE 版) ----------
+
+def dfs(
+    state_path: list[CUBE],
+    op_path: list[int],
+    remain: int,
+    stop: int,
+    op_perms: list[tuple[str, tuple[int, ...]]],
+) -> bool:
+    if progress(state_path[-1]) >= stop:
+        return True
+    if remain <= 0:
+        return False
+
+    last_idx = op_path[-1]
+    last_face = OPS_FACE[last_idx]
+    last_axis = ops_axis(last_idx)
+
+    for idx in range(len(OPS)):
+        cur_face = OPS_FACE[idx]
+        # 剪枝 1: 不要连续旋转同一个面
+        if cur_face == last_face:
+            continue
+        cur_axis = ops_axis(idx)
+        # 剪枝 2: 同轴连续时, 操作序号必须递减, 避免对称路径重复搜索
+        if cur_axis == last_axis and idx > last_idx:
+            continue
+
+        _, perm = op_perms[idx]
+        state_path.append(apply_perm(state_path[-1], perm))
+        op_path.append(idx)
+        if dfs(state_path, op_path, remain - 1, stop, op_perms):
+            return True
+        state_path.pop()
+        op_path.pop()
     return False
 
-  for idx in range(len(ops)):
-    # 剪枝
-    if idx // 3 == opidxs[-1] // 3:  # 不要连续旋转同一个面
-      continue
-    if idx // 6 == opidxs[-1] // 6:  # 如果 连续 沿着同轴旋转 两个面
-      if idx > opidxs[-1]:  # 保证 序号小的先旋转
-        continue
 
-    op = ops[idx]
-    res.append(op(res[-1]))
-    opidxs.append(idx)
-    if dfs(res, opidxs, remain-1, stop):
-      return True
-    res.pop()
-    opidxs.pop()
-
-  return False
-
-
-def steps(cube3d: CUBE3DCOLOR, stop: int) -> List[CUBE3DCOLOR]:
-  res = [cube3d]
-  opsidxs = [-1]
-  dep = 1
-  while not dfs(res, opsidxs, dep, stop):
-    dep += 1
-    print('dep = ', dep)
-  return res
+def solve_steps(
+    cube: CUBE,
+    stop: int,
+    op_perms: list[tuple[str, tuple[int, ...]]],
+) -> tuple[list[CUBE], list[str]]:
+    """返回 (states, ops)"""
+    states: list[CUBE] = [cube]
+    opidxs: list[int] = [-1]  # 哨兵, 让剪枝在 depth=0 不触发
+    dep = 1
+    while not dfs(states, opidxs, dep, stop, op_perms):
+        dep += 1
+        print(f"  dep = {dep}")
+    ops = [OPS[i][0] for i in opidxs[1:]]
+    states = states[:1] + states[1:]  # 保持 states[0] = 输入
+    return states, ops
 
 
-def dump3d(cube3d: CUBE3DCOLOR, n=3) -> None:
-  res = []
+# ---------- 求解主流程 ----------
+def solve(
+    cube: CUBE,
+    *,
+    stop: int = 36,
+    do_show: bool = False,
+) -> None:
+    valid(cube)
 
-  def dump_face(fn) -> None:
-    face = []
-    for i in range(n):
-      row = []
-      for j in range(n):
-        x, y, z = fn(i, j)
-        row.append(cube3d[x][y][z])
-      face.append(row)
-    res.append(face)
+    if not do_show:
+        matplotlib.use("Agg")
 
-  dump_face(_up)
-  dump_face(_left)
-  dump_face(_front)
-  dump_face(_right)
-  dump_face(_back)
-  dump_face(_down)
-  print(res)
+    n = len(cube[0])
+    print(f"[v4.1] 预计算 sticker 置换表 (n={n}) ...", flush=True)
+    t_pre0 = time.perf_counter()
+    op_perms = precompute_ops(n)
+    t_pre = time.perf_counter() - t_pre0
+    print(f"[v4.1] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
+
+    snapshots: list[CUBE] = [cube]
+    titles: list[str] = ["init"]
+
+    cur = cube
+    cur_progress = progress(cur)
+    global_step = 0
+    milestones: list[dict] = []
+
+    print(f"[v4.1] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
+
+    t_dfs_start = time.perf_counter()
+    for dst_step in range(1, stop + 1):
+        if progress(cur) >= dst_step:
+            continue
+        states, ops = solve_steps(cur, dst_step, op_perms)
+        print(
+            f"  progress → {dst_step} [{_progress_desc(dst_step)}]: "
+            f"{len(ops)} 步  = {' '.join(ops)}"
+        )
+        milestones.append(
+            {
+                "progress": dst_step,
+                "name": _progress_desc(dst_step),
+                "steps": len(ops),
+                "ops": ops,
+            }
+        )
+        for s, name in zip(states[1:], ops):
+            global_step += 1
+            snapshots.append(s)
+            titles.append(f"#{global_step}  {name}")
+        cur = states[-1]
+        cur_progress = progress(cur)
+
+    total_dfs_time = time.perf_counter() - t_dfs_start
+    print(
+        f"\n[v4.1] 完成! 共 {global_step} 步, 最终 progress={cur_progress} "
+        f"[{_progress_desc(cur_progress)}], DFS 总耗时 {total_dfs_time:.3f}s"
+    )
+
+    # 每次都写 JSON (v5 下游也可接着用)
+    final_cube = snapshots[-1]
+    json_path = OUT_JSON if cur_progress == 36 else f"cube_v4.{cur_progress}.json"
+    with open(json_path, "w", encoding="utf-8") as f:
+        f.write("[\n")
+        for i, face in enumerate(final_cube):
+            face_json = json.dumps(face, separators=(",", ":"))
+            f.write(f"  {face_json}")
+            if i < len(final_cube) - 1:
+                f.write(",")
+            f.write("\n")
+        f.write("]\n")
+    print(f"[v4.1] JSON 已保存到 {json_path}")
+
+    # 终端展开输出 (color_print 彩色)
+    for snap, t in zip(snapshots, titles):
+        p = progress(snap)
+        print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
+        show_arr(snap)
+
+    # 完成 (cur_progress==36) 才叫 cube_v4.webp, 否则带进度号
+    final_path = OUT_FILE if cur_progress == 36 else f"cube_v4.{cur_progress}.webp"
+    cube3d_snaps = [arr_to_3d(s) for s in snapshots]
+    show_3ds(cube3d_snaps, titles=titles, save_path=final_path, do_show=do_show)
 
 
-transfroms = [_up, _left, _front, _right, _back, _down]
+def load_cube(path: str) -> CUBE:
+    """从 JSON 文件加载魔方; 不存在则报错"""
+    p = Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"输入文件 {path} 不存在. 先跑 v3.py 生成 cube_v3.json")
+    with open(p, encoding="utf-8") as f:
+        cube = json.load(f)
+    valid(cube)
+    return cube
 
 
-def solve(cube: CUBE) -> None:
-  valid(cube)
-  n = len(cube[0])
-  cube3d = arr_to_3d(cube)
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v4.1 (CUBE 优化 + 完整求解 0-36)")
+    parser.add_argument(
+        "--input", type=str, default=DEFAULT_INPUT, help=f"输入 JSON (默认 {DEFAULT_INPUT})"
+    )
+    parser.add_argument("--show", action="store_true", help="GUI 弹窗")
+    parser.add_argument("--stop", type=int, default=36, help="求解到第几个 progress 节点 (max 36)")
+    args = parser.parse_args()
 
-  cube3dsurface = {}
-  for i in range(n):
-    for j in range(n):
-      set_cube(cube3dsurface, _up(i, j, n),  [1, 1, 0])  # UP
-      set_cube(cube3dsurface, _left(i, j, n),  [1, 0, 1])  # LEFT
-      set_cube(cube3dsurface, _front(i, j, n),  [0, 1, 1])  # FRONT
-      set_cube(cube3dsurface, _right(i, j, n),  [1, 0, 1])  # RIGHT
-      set_cube(cube3dsurface, _back(i, j, n),  [0, 1, 1])  # BACK
-      set_cube(cube3dsurface, _down(i, j, n),  [1, 1, 0])  # DOWN
+    cube = load_cube(args.input)
+    print(f"[v4.1] 输入 {args.input} (当前 progress={progress(cube)})")
 
-  def two(fn):
-    return lambda x: fn(fn(x))
-
-  def three(fn):
-    return lambda x: fn(fn(fn(x)))
-
-  ops = [
-      rotateUp, two(rotateUp), three(rotateUp),
-      rotateDown, two(rotateDown), three(rotateDown),
-      # rotateMidZ, two(rotateMidZ), three(rotateMidZ),
-
-      rotateLeft, two(rotateLeft), three(rotateLeft),
-      rotateRight, two(rotateRight), three(rotateRight),
-      # rotateMidY, two(rotateMidY), three(rotateMidY),
-
-      rotateFront, two(rotateFront), three(rotateFront),
-      rotateBack, two(rotateBack), three(rotateBack),
-      # rotateMidX, two(rotateMidX), three(rotateMidX),
-  ]
-
-  steplist = [i for i in range(1, 36+1)]
-
-  def cube3dsolver():
-    ans = [cube3d]
-    for dst_step in steplist:
-      moves = steps(ans[-1], dst_step)
-      print(f'step {dst_step} solved with ops = {len(moves)-1}')
-      ans = ans + moves[1:]
-    return ans
-
-  ans = cube3dsolver()
-  show_3ds(ans, cube3dsurface)
-  dump3d(ans[-1])
+    solve(
+        cube,
+        stop=args.stop,
+        do_show=args.show,
+    )
 
 
-solve([[[3, 0, 1], [3, 0, 0], [4, 2, 4]], [[2, 0, 0], [1, 1, 1], [1, 1, 1]], [[3, 0, 1], [2, 2, 2], [2, 2, 2]], [
-      [0, 4, 2], [3, 3, 3], [3, 3, 3]], [[0, 1, 0], [4, 4, 4], [4, 4, 4]], [[5, 5, 5], [5, 5, 5], [5, 5, 5]]])
+if __name__ == "__main__":
+    main()
