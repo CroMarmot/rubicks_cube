@@ -197,7 +197,7 @@ OPS: list[tuple[str, callable]] = [
     ("F2", lambda c: rotate_front(rotate_front(c))),
     ("F'", lambda c: rotate_front(rotate_front(rotate_front(c)))),
     ("B", rotate_back),
-    ("B2", lambda c: rotate_back(rotate_back(rotate_back(c)))),
+    ("B2", lambda c: rotate_back(rotate_back(c))),
     ("B'", lambda c: rotate_back(rotate_back(rotate_back(c)))),
 ]
 
