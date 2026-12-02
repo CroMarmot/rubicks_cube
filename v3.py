@@ -2,12 +2,12 @@
 # 底层同 v2, 扩展到第二层四个棱 (progress 8→28)
 # dfs 里有两层剪枝: 同面跳过 + 同轴乱序跳过 (原版 v3 独有)
 # 输入默认读 cube_v2.json (v2 的底层解), 也可 --input 指定
+# 输出: 终端 color_print 展开 + cube_v3.json + cube_v3.webp
 #
 # uv run v3.py --stop 13              # 默认读 cube_v2.json, 解第一个第二层棱
 # uv run v3.py --input cube_v2.4.json # 读 v2 中间态, 继续推进
 # uv run v3.py --stop 8               # 只到底层完成 (cube_v2.json 已是 0 步)
 # uv run v3.py --stop 28              # 完整到底层 + 第二层 (很久)
-# uv run v3.py --cli --stop 13        # 命令行展开图
 import argparse
 import json
 import time
@@ -190,11 +190,10 @@ def solve(
     *,
     stop: int = 28,
     do_show: bool = False,
-    cli_only: bool = False,
 ) -> None:
     valid(cube)
 
-    if not do_show and not cli_only:
+    if not do_show:
         matplotlib.use("Agg")
 
     cube3d = arr_to_3d(cube)
@@ -253,12 +252,11 @@ def solve(
         f.write("]\n")
     print(f"[v3] JSON 已保存到 {json_path}")
 
-    if cli_only:
-        for snap, t in zip(snapshots, titles):
-            p = progress(snap)
-            print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
-            show_arr(cube3d_to_arr(snap))
-        return
+    # 终端展开输出 (color_print 彩色)
+    for snap, t in zip(snapshots, titles):
+        p = progress(snap)
+        print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
+        show_arr(cube3d_to_arr(snap))
 
     # 完成 (cur_progress==28) 才叫 cube_v3.webp, 否则带进度号
     final_path = OUT_FILE if cur_progress == 28 else f"cube_v3.{cur_progress}.webp"
@@ -281,7 +279,6 @@ def main() -> None:
     parser.add_argument(
         "--input", type=str, default=DEFAULT_INPUT, help=f"输入 JSON (默认 {DEFAULT_INPUT})"
     )
-    parser.add_argument("--cli", action="store_true", help="命令行彩色展开图")
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
     parser.add_argument("--stop", type=int, default=28, help="求解到第几个 progress 节点 (max 28)")
     args = parser.parse_args()
@@ -293,7 +290,6 @@ def main() -> None:
         cube,
         stop=args.stop,
         do_show=args.show,
-        cli_only=args.cli,
     )
 
 

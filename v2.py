@@ -1,10 +1,8 @@
 # v2 目标: 迭代加深 DFS 求解底层 (底面十字 → 底面四角 → 底层完成)
-# 每解完一个里程碑就记录快照, 最终输出所有步骤的正方形网格 WebP
+# 输出: 终端 color_print 展开 + cube_v2.json (CUBE 数组) + cube_v2.webp (N×N 网格)
 #
-# uv run v2.py                 # 默认 stop=8, 存 cube_v2.webp (lossless)
+# uv run v2.py                 # 默认 stop=8, 完整底层求解
 # uv run v2.py --stop 4        # 快速验证前 4 里程碑
-# uv run v2.py --stop 4 --cli
-# uv run v2.py --json          # 输出 JSON 而非 WebP (便于程序化解析)
 # uv run v2.py --show          # GUI 弹窗
 import argparse
 import json
@@ -138,11 +136,10 @@ def solve(
     *,
     stop: int = 8,
     do_show: bool = False,
-    cli_only: bool = False,
 ) -> None:
     valid(cube)
 
-    if not do_show and not cli_only:
+    if not do_show:
         matplotlib.use("Agg")
 
     cube3d = arr_to_3d(cube)
@@ -153,7 +150,7 @@ def solve(
     cur = cube3d
     cur_progress = 0
     global_step = 0
-    milestones: list[dict] = []  # 给 --json 用
+    milestones: list[dict] = []  # 里程碑元数据
 
     print(f"[v2] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
 
@@ -203,12 +200,11 @@ def solve(
         f.write("]\n")
     print(f"[v2] JSON 已保存到 {json_path}")
 
-    if cli_only:
-        for snap, t in zip(snapshots, titles):
-            p = progress(snap)
-            print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
-            show_arr(cube3d_to_arr(snap))
-        return
+    # 终端展开输出 (color_print 彩色)
+    for snap, t in zip(snapshots, titles):
+        p = progress(snap)
+        print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
+        show_arr(cube3d_to_arr(snap))
 
     # 完成 (cur_progress==8) 才叫 cube_v2.webp, 否则带进度号
     final_path = OUT_FILE if cur_progress == 8 else f"cube_v2.{cur_progress}.webp"
@@ -217,7 +213,6 @@ def solve(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Rubik cube DFS solver (底层求解)")
-    parser.add_argument("--cli", action="store_true", help="命令行彩色展开图")
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
     parser.add_argument("--stop", type=int, default=8, help="求解到第几个里程碑 (默认 8)")
     args = parser.parse_args()
@@ -226,7 +221,6 @@ def main() -> None:
         DEMO_CUBE,
         stop=args.stop,
         do_show=args.show,
-        cli_only=args.cli,
     )
 
 
