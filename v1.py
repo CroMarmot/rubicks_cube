@@ -1,10 +1,9 @@
-# v1 - 3D 可视化: 初始态 + 六种旋转, 3x3 十字固定布局
-# 注意: show_3d_cross 是 v1 专属, 区别于 utils.show_3ds 的自适应网格
+# v1 目标: 基础旋转动作 + 3D 可视化展示
+# 展示内容: 初始态 + 六种面旋转 (U/D/L/R/F/B), 3x3 十字固定布局
 #
-# uv run v1.py              # 默认存 cube_v1.png
-# uv run v1.py --save xxx.png
+# uv run v1.py              # 默认存 cube_v1.webp (lossless, ~105 KB vs PNG 187 KB)
 # uv run v1.py --cli        # 命令行彩色展开图
-# uv run v1.py --show       # GUI 弹窗
+# uv run v1.py --show       # GUI 弹窗 (需要图形界面)
 import argparse
 
 import matplotlib
@@ -23,6 +22,9 @@ from utils import (
   show_arr,
   valid,
 )
+
+# 写死的 demo 输出文件 (WebP lossless, 比 PNG 小 45%)
+OUT_FILE = 'cube_v1.webp'
 
 
 def show_3d_cross(cube_3ds: list, save_path: str | None = None,
@@ -46,14 +48,14 @@ def show_3d_cross(cube_3ds: list, save_path: str | None = None,
 
   fig.tight_layout()
   if save_path:
-    fig.savefig(save_path, dpi=120, bbox_inches='tight')
-    print(f'[v1] 图片已保存到 {save_path}')
+    fig.savefig(save_path, dpi=120, bbox_inches='tight', format='webp')
+    print(f'[v1] WebP 已保存到 {save_path}')
   if do_show:
     plt.show()
   plt.close(fig)
 
 
-def solve(cube: CUBE, *, save_path: str | None = None, do_show: bool = False, cli_only: bool = False) -> None:
+def solve(cube: CUBE, *, do_show: bool = False, cli_only: bool = False) -> None:
   valid(cube)
 
   if cli_only:
@@ -68,23 +70,16 @@ def solve(cube: CUBE, *, save_path: str | None = None, do_show: bool = False, cl
                  rotate_front(cube3d), rotate_back(cube3d),
                  rotate_left(cube3d),  rotate_right(cube3d),
                  rotate_up(cube3d),    rotate_down(cube3d)],
-                save_path=save_path, do_show=do_show)
+                save_path=OUT_FILE, do_show=do_show)
 
 
 def main() -> None:
   parser = argparse.ArgumentParser(description='Rubik cube 3D visualizer (cross layout)')
   parser.add_argument('--cli', action='store_true', help='命令行彩色展开图')
   parser.add_argument('--show', action='store_true', help='GUI 弹窗')
-  parser.add_argument('--save', type=str, default=None, help='保存路径 (默认 cube_v1.png)')
   args = parser.parse_args()
 
-  save_path = args.save
-  do_show = args.show
-  cli_only = args.cli
-  if not cli_only and not do_show and save_path is None:
-    save_path = 'cube_v1.png'
-
-  solve(DEMO_CUBE, save_path=save_path, do_show=do_show, cli_only=cli_only)
+  solve(DEMO_CUBE, do_show=args.show, cli_only=args.cli)
 
 
 if __name__ == '__main__':

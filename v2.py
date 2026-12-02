@@ -1,10 +1,10 @@
-# v2 - 迭代加深 DFS 求解, 里程碑链式推进
-# 用 utils 里的通用工具; DFS / progress / PROGRESS_NAME 独有
+# v2 目标: 迭代加深 DFS 求解底层 (底面十字 → 底面四角 → 底层完成)
+# 每解完一个里程碑就记录快照, 最终输出所有步骤的正方形网格 WebP
 #
-# uv run v2.py --stop 8     # 默认, 存 3x3 PNG
-# uv run v2.py --stop 4     # 快速验证前 4 里程碑
+# uv run v2.py                # 默认 stop=8, 存 cube_v2.webp (lossless)
+# uv run v2.py --stop 4       # 快速验证前 4 里程碑
 # uv run v2.py --stop 4 --cli
-# uv run v2.py --save out.png
+# uv run v2.py --show         # GUI 弹窗
 import argparse
 
 import matplotlib
@@ -33,7 +33,7 @@ from utils import (
   valid,
 )
 
-# 里程碑中文描述 (仅 v2 用, 从 config 移回)
+# 里程碑中文描述 (仅 v2 用, 不放 config)
 PROGRESS_NAME: dict[int, str] = {
     0: '初始状态',
     1: '底面十字-前边',
@@ -45,6 +45,10 @@ PROGRESS_NAME: dict[int, str] = {
     7: '底面四角-前三',
     8: '底层完成',
 }
+
+
+# 写死的 demo 输出文件 (WebP lossless, 比 PNG 小 45%)
+OUT_FILE = 'cube_v2.webp'
 
 
 def _progress_desc(p: int) -> str:
@@ -126,7 +130,7 @@ def solve_steps(cube3d: CUBE3D, stop: int) -> tuple[list[CUBE3D], list[str]]:
 
 # ---------- 求解主流程 ----------
 def solve(cube: CUBE, *, stop: int = 8,
-          save_path: str | None = None, do_show: bool = False,
+          do_show: bool = False,
           cli_only: bool = False) -> None:
   valid(cube)
 
@@ -166,25 +170,18 @@ def solve(cube: CUBE, *, stop: int = 8,
       show_arr(cube3d_to_arr(snap))
     return
 
-  show_3ds(snapshots, titles=titles, save_path=save_path, do_show=do_show)
+  show_3ds(snapshots, titles=titles, save_path=OUT_FILE, do_show=do_show)
 
 
 def main() -> None:
   parser = argparse.ArgumentParser(description='Rubik cube DFS solver (milestone-wise)')
   parser.add_argument('--cli', action='store_true', help='命令行彩色展开图')
   parser.add_argument('--show', action='store_true', help='GUI 弹窗')
-  parser.add_argument('--save', type=str, default=None, help='保存路径 (默认 cube_v2.png)')
   parser.add_argument('--stop', type=int, default=8, help='求解到第几个里程碑 (默认 8)')
   args = parser.parse_args()
 
-  save_path = args.save
-  do_show = args.show
-  cli_only = args.cli
-  if not cli_only and not do_show and save_path is None:
-    save_path = 'cube_v2.png'
-
   solve(DEMO_CUBE, stop=args.stop,
-        save_path=save_path, do_show=do_show, cli_only=cli_only)
+        do_show=args.show, cli_only=args.cli)
 
 
 if __name__ == '__main__':
