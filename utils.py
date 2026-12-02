@@ -213,33 +213,6 @@ def ops_axis(op_idx: int) -> int:
 
 
 # ===========================================================================
-# CUBE 面访问函数 (替代 CUBE3D 的 3D 坐标函数)
-# 签名: f(cube, i, j) -> cube[face][i][j] 的颜色 int
-# 面顺序 [U, L, F, R, B, D] 与 config.py 一致
-# ===========================================================================
-from config import FACE_UP, FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK, FACE_DOWN
-
-
-def fc_up(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_UP][i][j]
-
-def fc_left(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_LEFT][i][j]
-
-def fc_front(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_FRONT][i][j]
-
-def fc_right(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_RIGHT][i][j]
-
-def fc_back(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_BACK][i][j]
-
-def fc_down(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_DOWN][i][j]
-
-
-# ===========================================================================
 # 预计算: sticker 置换表 (v2.1 / v3.1 共用)
 # ===========================================================================
 

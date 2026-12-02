@@ -13,18 +13,20 @@ from pathlib import Path
 
 import matplotlib
 
-from config import CUBE
+from config import (
+    CUBE,
+    FACE_BACK,
+    FACE_DOWN,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
+)
 from utils import (
     OPS,
     OPS_FACE,
     apply_perm,
     arr_to_3d,
-    fc_back,
-    fc_down,
-    fc_front,
-    fc_left,
-    fc_right,
-    fc_up,
     ops_axis,
     precompute_ops,
     show_3ds,
@@ -67,67 +69,67 @@ def progress(cube: CUBE) -> int:
     """只针对 3 阶魔方"""
     p = 0
 
-    def c(face_fn, i: int, j: int) -> int:
-        return face_fn(cube, i, j)
+    def c(face: int, i: int, j: int) -> int:
+        return cube[face][i][j]
 
     # 底面十字
-    if c(fc_left, 2, 1) == c(fc_left, 1, 1) and c(fc_down, 1, 0) == c(fc_down, 1, 1):
+    if c(FACE_LEFT, 2, 1) == c(FACE_LEFT, 1, 1) and c(FACE_DOWN, 1, 0) == c(FACE_DOWN, 1, 1):
         p += 1
-    if c(fc_front, 2, 1) == c(fc_front, 1, 1) and c(fc_down, 0, 1) == c(fc_down, 1, 1):
+    if c(FACE_FRONT, 2, 1) == c(FACE_FRONT, 1, 1) and c(FACE_DOWN, 0, 1) == c(FACE_DOWN, 1, 1):
         p += 1
-    if c(fc_right, 2, 1) == c(fc_right, 1, 1) and c(fc_down, 1, 2) == c(fc_down, 1, 1):
+    if c(FACE_RIGHT, 2, 1) == c(FACE_RIGHT, 1, 1) and c(FACE_DOWN, 1, 2) == c(FACE_DOWN, 1, 1):
         p += 1
-    if c(fc_back, 2, 1) == c(fc_back, 1, 1) and c(fc_down, 2, 1) == c(fc_down, 1, 1):
+    if c(FACE_BACK, 2, 1) == c(FACE_BACK, 1, 1) and c(FACE_DOWN, 2, 1) == c(FACE_DOWN, 1, 1):
         p += 1
     if p != 4:
         return p
 
     # 底面四角
     if (
-        c(fc_left, 2, 2) == c(fc_left, 1, 1)
-        and c(fc_front, 2, 0) == c(fc_front, 1, 1)
-        and c(fc_down, 0, 0) == c(fc_down, 1, 1)
+        c(FACE_LEFT, 2, 2) == c(FACE_LEFT, 1, 1)
+        and c(FACE_FRONT, 2, 0) == c(FACE_FRONT, 1, 1)
+        and c(FACE_DOWN, 0, 0) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if (
-        c(fc_front, 2, 2) == c(fc_front, 1, 1)
-        and c(fc_right, 2, 0) == c(fc_right, 1, 1)
-        and c(fc_down, 0, 2) == c(fc_down, 1, 1)
+        c(FACE_FRONT, 2, 2) == c(FACE_FRONT, 1, 1)
+        and c(FACE_RIGHT, 2, 0) == c(FACE_RIGHT, 1, 1)
+        and c(FACE_DOWN, 0, 2) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if (
-        c(fc_right, 2, 2) == c(fc_right, 1, 1)
-        and c(fc_back, 2, 0) == c(fc_back, 1, 1)
-        and c(fc_down, 2, 2) == c(fc_down, 1, 1)
+        c(FACE_RIGHT, 2, 2) == c(FACE_RIGHT, 1, 1)
+        and c(FACE_BACK, 2, 0) == c(FACE_BACK, 1, 1)
+        and c(FACE_DOWN, 2, 2) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if (
-        c(fc_back, 2, 2) == c(fc_back, 1, 1)
-        and c(fc_left, 2, 0) == c(fc_left, 1, 1)
-        and c(fc_down, 2, 0) == c(fc_down, 1, 1)
+        c(FACE_BACK, 2, 2) == c(FACE_BACK, 1, 1)
+        and c(FACE_LEFT, 2, 0) == c(FACE_LEFT, 1, 1)
+        and c(FACE_DOWN, 2, 0) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if p != 8:
         return p
 
     # 第二层 4 个棱 (每个归位 +5 分, 5 > 4 保证"归位棱数 > 半步状态数")
-    if c(fc_left, 1, 2) == c(fc_left, 1, 1) and c(fc_front, 1, 0) == c(fc_front, 1, 1):
+    if c(FACE_LEFT, 1, 2) == c(FACE_LEFT, 1, 1) and c(FACE_FRONT, 1, 0) == c(FACE_FRONT, 1, 1):
         p += 5
-    if c(fc_front, 1, 2) == c(fc_front, 1, 1) and c(fc_right, 1, 0) == c(fc_right, 1, 1):
+    if c(FACE_FRONT, 1, 2) == c(FACE_FRONT, 1, 1) and c(FACE_RIGHT, 1, 0) == c(FACE_RIGHT, 1, 1):
         p += 5
-    if c(fc_right, 1, 2) == c(fc_right, 1, 1) and c(fc_back, 1, 0) == c(fc_back, 1, 1):
+    if c(FACE_RIGHT, 1, 2) == c(FACE_RIGHT, 1, 1) and c(FACE_BACK, 1, 0) == c(FACE_BACK, 1, 1):
         p += 5
-    if c(fc_back, 1, 2) == c(fc_back, 1, 1) and c(fc_left, 1, 0) == c(fc_left, 1, 1):
+    if c(FACE_BACK, 1, 2) == c(FACE_BACK, 1, 1) and c(FACE_LEFT, 1, 0) == c(FACE_LEFT, 1, 1):
         p += 5
 
     # 第二层中间半步状态 (每个 +1 分)
-    if c(fc_left, 0, 1) == c(fc_left, 1, 1) and c(fc_up, 1, 0) == c(fc_front, 1, 1):
+    if c(FACE_LEFT, 0, 1) == c(FACE_LEFT, 1, 1) and c(FACE_UP, 1, 0) == c(FACE_FRONT, 1, 1):
         p += 1
-    if c(fc_front, 0, 1) == c(fc_front, 1, 1) and c(fc_up, 2, 1) == c(fc_right, 1, 1):
+    if c(FACE_FRONT, 0, 1) == c(FACE_FRONT, 1, 1) and c(FACE_UP, 2, 1) == c(FACE_RIGHT, 1, 1):
         p += 1
-    if c(fc_right, 0, 1) == c(fc_right, 1, 1) and c(fc_up, 1, 2) == c(fc_back, 1, 1):
+    if c(FACE_RIGHT, 0, 1) == c(FACE_RIGHT, 1, 1) and c(FACE_UP, 1, 2) == c(FACE_BACK, 1, 1):
         p += 1
-    if c(fc_back, 0, 1) == c(fc_back, 1, 1) and c(fc_up, 0, 1) == c(fc_left, 1, 1):
+    if c(FACE_BACK, 0, 1) == c(FACE_BACK, 1, 1) and c(FACE_UP, 0, 1) == c(FACE_LEFT, 1, 1):
         p += 1
 
     return p  # 28 = 底层 + 第二层全完成

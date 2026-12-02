@@ -20,16 +20,19 @@ import time
 
 import matplotlib
 
-from config import CUBE, DEMO_CUBE
+from config import (
+    CUBE,
+    DEMO_CUBE,
+    FACE_BACK,
+    FACE_DOWN,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
+)
 from utils import (
     OPS,
     apply_perm,
-    fc_back,
-    fc_down,
-    fc_front,
-    fc_left,
-    fc_right,
-    fc_up,
     precompute_ops,
     show_3ds,
     show_arr,
@@ -67,44 +70,44 @@ def progress(cube: CUBE) -> int:
     """只针对 3 阶魔方; 返回已完成的里程碑计数"""
     p = 0
 
-    def c(face_fn, i: int, j: int) -> int:
-        return face_fn(cube, i, j)
+    def c(face: int, i: int, j: int) -> int:
+        return cube[face][i][j]
 
     # 底面十字
-    if c(fc_left, 2, 1) == c(fc_left, 1, 1) and c(fc_down, 1, 0) == c(fc_down, 1, 1):
+    if c(FACE_LEFT, 2, 1) == c(FACE_LEFT, 1, 1) and c(FACE_DOWN, 1, 0) == c(FACE_DOWN, 1, 1):
         p += 1
-    if c(fc_front, 2, 1) == c(fc_front, 1, 1) and c(fc_down, 0, 1) == c(fc_down, 1, 1):
+    if c(FACE_FRONT, 2, 1) == c(FACE_FRONT, 1, 1) and c(FACE_DOWN, 0, 1) == c(FACE_DOWN, 1, 1):
         p += 1
-    if c(fc_right, 2, 1) == c(fc_right, 1, 1) and c(fc_down, 1, 2) == c(fc_down, 1, 1):
+    if c(FACE_RIGHT, 2, 1) == c(FACE_RIGHT, 1, 1) and c(FACE_DOWN, 1, 2) == c(FACE_DOWN, 1, 1):
         p += 1
-    if c(fc_back, 2, 1) == c(fc_back, 1, 1) and c(fc_down, 2, 1) == c(fc_down, 1, 1):
+    if c(FACE_BACK, 2, 1) == c(FACE_BACK, 1, 1) and c(FACE_DOWN, 2, 1) == c(FACE_DOWN, 1, 1):
         p += 1
     if p != 4:
         return p
 
     # 底面四角
     if (
-        c(fc_left, 2, 2) == c(fc_left, 1, 1)
-        and c(fc_front, 2, 0) == c(fc_front, 1, 1)
-        and c(fc_down, 0, 0) == c(fc_down, 1, 1)
+        c(FACE_LEFT, 2, 2) == c(FACE_LEFT, 1, 1)
+        and c(FACE_FRONT, 2, 0) == c(FACE_FRONT, 1, 1)
+        and c(FACE_DOWN, 0, 0) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if (
-        c(fc_front, 2, 2) == c(fc_front, 1, 1)
-        and c(fc_right, 2, 0) == c(fc_right, 1, 1)
-        and c(fc_down, 0, 2) == c(fc_down, 1, 1)
+        c(FACE_FRONT, 2, 2) == c(FACE_FRONT, 1, 1)
+        and c(FACE_RIGHT, 2, 0) == c(FACE_RIGHT, 1, 1)
+        and c(FACE_DOWN, 0, 2) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if (
-        c(fc_right, 2, 2) == c(fc_right, 1, 1)
-        and c(fc_back, 2, 0) == c(fc_back, 1, 1)
-        and c(fc_down, 2, 2) == c(fc_down, 1, 1)
+        c(FACE_RIGHT, 2, 2) == c(FACE_RIGHT, 1, 1)
+        and c(FACE_BACK, 2, 0) == c(FACE_BACK, 1, 1)
+        and c(FACE_DOWN, 2, 2) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
     if (
-        c(fc_back, 2, 2) == c(fc_back, 1, 1)
-        and c(fc_left, 2, 0) == c(fc_left, 1, 1)
-        and c(fc_down, 2, 0) == c(fc_down, 1, 1)
+        c(FACE_BACK, 2, 2) == c(FACE_BACK, 1, 1)
+        and c(FACE_LEFT, 2, 0) == c(FACE_LEFT, 1, 1)
+        and c(FACE_DOWN, 2, 0) == c(FACE_DOWN, 1, 1)
     ):
         p += 1
 
