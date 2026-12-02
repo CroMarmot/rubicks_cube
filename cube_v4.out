@@ -1,0 +1,180 @@
+time uv run v4.1.py 
+[v4.1] 输入 cube_v3.json (当前 progress=30)
+[v4.1] 预计算 sticker 置换表 (n=3) ...
+[v4.1] 预计算完成, 耗时 8.8 ms, 共 18 个操作
+[v4.1] 开始求解, 目标 stop=36 (顶面)
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  dep = 6
+  progress → 31 [progress=31]: 6 步  = R U' B2 U B R'
+  dep = 2
+  dep = 3
+  dep = 4
+  dep = 5
+  dep = 6
+  dep = 7
+  progress → 34 [progress=34]: 7 步  = L U L' U L U2 L'
+
+[v4.1] 完成! 共 13 步, 最终 progress=36 [顶面], DFS 总耗时 391.782s
+[v4.1] JSON 已保存到 cube_v4.json
+
+=== init  (progress=30 progress=30) ===
+   YRO
+   YYO
+   RYB
+OBGYGRYYBYYG
+BBBRRRGGGOOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #1  R  (progress=3 底面十字-前左后) ===
+   YRR
+   YYR
+   RYR
+OBGYGWGGYBYG
+BBBRRWGGYOOO
+BBBRRWGGBOOO
+   WWO
+   WWO
+   WWY
+
+=== #2  U'  (progress=3 底面十字-前左后) ===
+   RYY
+   YYR
+   RRR
+YGWGGYBYGOBG
+BBBRRWGGYOOO
+BBBRRWGGBOOO
+   WWO
+   WWO
+   WWY
+
+=== #3  B2  (progress=2 底面十字-前后) ===
+   GYB
+   YYR
+   RRR
+YGWGGYBYYOOO
+YBBRRWGGWOOB
+RBBRRWGGWOOG
+   WWO
+   WWO
+   YBB
+
+=== #4  U  (progress=2 底面十字-前后) ===
+   BRR
+   YYR
+   GYR
+OOOYGWGGYBYY
+YBBRRWGGWOOB
+RBBRRWGGWOOG
+   WWO
+   WWO
+   YBB
+
+=== #5  B  (progress=3 底面十字-前左后) ===
+   RYO
+   YYR
+   GYR
+YOOYGWGGBYBG
+BBBRRWGGRYOO
+BBBRRWGGRBOO
+   WWO
+   WWO
+   WWY
+
+=== #6  R'  (progress=33 progress=33) ===
+   RYB
+   YYY
+   GYY
+YOOYGOBRRYBG
+BBBRRRGGGOOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+
+=== #7  L  (progress=3 底面十字-前左后) ===
+   YYB
+   RYY
+   RYY
+OBBWGOBRRYBG
+OBBWRRGGGOOY
+YBBWRRGGGOOR
+   OWW
+   OWW
+   GWW
+
+=== #8  U  (progress=3 底面十字-前左后) ===
+   BYY
+   YYY
+   YRR
+YBGOBBWGOBRR
+OBBWRRGGGOOY
+YBBWRRGGGOOR
+   OWW
+   OWW
+   GWW
+
+=== #9  L'  (progress=7 底面四角-前三) ===
+   RYY
+   YYY
+   RRR
+YOYBBBWGOBRG
+BBBYRRGGGOOO
+BBGYRRGGGOOO
+   OWW
+   WWW
+   WWW
+
+=== #10  U  (progress=7 底面四角-前三) ===
+   YYR
+   YYR
+   RYR
+BRGYOYBBBWGO
+BBBYRRGGGOOO
+BBGYRRGGGOOO
+   OWW
+   WWW
+   WWW
+
+=== #11  L  (progress=3 底面十字-前左后) ===
+   YYR
+   YYR
+   YYR
+GBGOOYBBBWGR
+RBBWRRGGGOOY
+BBBWRRGGGOOY
+   OWW
+   OWW
+   OWW
+
+=== #12  U2  (progress=3 底面十字-前左后) ===
+   RYY
+   RYY
+   RYY
+BBBWGRGBGOOY
+RBBWRRGGGOOY
+BBBWRRGGGOOY
+   OWW
+   OWW
+   OWW
+
+=== #13  L'  (progress=36 顶面) ===
+   YYY
+   YYY
+   YYY
+BRBRGRGBGOOO
+BBBRRRGGGOOO
+BBBRRRGGGOOO
+   WWW
+   WWW
+   WWW
+[utils] 图片已保存到 cube_v4.webp
+
+real    6m34.674s
+user    6m35.060s
+sys     0m0.129s
