@@ -1,4 +1,4 @@
-# v6.pre.py
+# v4.pre.py
 #
 # 预计算「顶面全黄」查表 (无任何硬编码公式).
 #
@@ -20,7 +20,7 @@
 #   6. 从 G0 做 Dijkstra, 生成 mask -> ops 表 (仅 G0 所在类 216 个).
 #
 # 运行:
-#   uv run v6.pre.py
+#   uv run v4.pre.py
 import heapq
 import json
 import time
@@ -33,10 +33,9 @@ from utils import OPS, OPS_FACE, apply_perm, flatten, precompute_ops, unflatten
 # ---------- 常量 ----------
 SIDE_FACES = (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
 OP_NAMES = tuple(name for name, _ in OPS)
-OUT_PATH = "v6.pre.json"
+OUT_PATH = "v4.pre.json"
 IDENTITY = tuple(range(54))
 N_NODES = 1296  # 2^4 棱翻转 × 3^4 角 twist
-BLACK = 6
 
 # 顶层 21 格: U 面 9 格 + 侧面 row0 的 L/F/R/B 各 3 格
 TOP_POS = tuple(range(9)) + (9, 10, 11, 18, 19, 20, 27, 28, 29, 36, 37, 38)
@@ -80,10 +79,11 @@ def build_solved_cube() -> CUBE:
 
 
 def top_mask(cube: CUBE) -> str:
-    """顶层 21 格: 黄色 -> 0, 其它 -> 6 (与 v6.py 完全一致)"""
-    vals = ["0" if cube[FACE_UP][r][c] == YELLOW else "6" for r in range(3) for c in range(3)]
+    """顶层 21 格: 与顶面中心颜色一致 -> 1, 其它 (black) -> 0 (与 v4.py 完全一致)"""
+    center = cube[FACE_UP][1][1]
+    vals = ["1" if cube[FACE_UP][r][c] == center else "0" for r in range(3) for c in range(3)]
     for f in SIDE_FACES:
-        vals.extend("0" if cube[f][0][c] == YELLOW else "6" for c in range(3))
+        vals.extend("1" if cube[f][0][c] == center else "0" for c in range(3))
     return "".join(vals)
 
 
@@ -137,8 +137,8 @@ def _indicator_to_mask(ind: tuple[int, ...]) -> int:
 
 
 def mask_to_key(mask: int) -> str:
-    """21 位 mask -> 黄/黑字符串 (黄=0, 其它=6)"""
-    return "".join("0" if (mask >> i) & 1 else "6" for i in range(len(TOP_POS)))
+    """21 位 mask -> 0/1 字符串 (与顶面中心一致=1, black=0)"""
+    return "".join("1" if (mask >> i) & 1 else "0" for i in range(len(TOP_POS)))
 
 
 def build_masks() -> dict[int, tuple[int, ...]]:
