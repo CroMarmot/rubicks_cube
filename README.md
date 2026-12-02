@@ -48,6 +48,38 @@ dfs: **21 步**  **~22.9 s**
 
 绘图 ~4s 
 
+## v2.1 - v2 效率优化 (预计算置换表 + CUBE 结构)
+
+**目标**: 保持 v2 求解逻辑和输出完全不变, 仅替换底层数据结构与旋转实现, 获得数量级的 DFS 加速。
+
+**核心思路**:
+1. **预计算 sticker 置换表** — 给 54 个 sticker 分配 id 0..53, 用旧的 CUBE3D dict 路径一次性跑出每个操作 (U/U2/U'/D/.../B') 作用在 sticker id 上的置换 tuple, 每个 54 个 int, 一次性预计算 (~9 ms)
+2. **CUBE 结构代替 CUBE3D** — 状态从 `dict[x][y][z] → (color, dir)` 换成 `list[face][i][j] → color int`, 内存紧凑、CPU 缓存友好
+3. **旋转 = 54 次下标访问** — 应用置换 `flat_new[i] = flat_old[perm[i]]`, 省掉 numpy matmul 和深层 dict 查找
+4. **progress 坐标直接翻译** — `face_left(i,j)` 这类 3D 坐标函数换成 `fc_left(cube, i,j)` 直接读 `cube[FACE_LEFT][i][j]`
+
+**性能对比** (相同求解路径、相同最终 JSON):
+
+| 指标 | v2 | v2.1 | 加速 |
+|------|----|------|------|
+| DFS 总耗时 (stop=8) | ~22.2 s | ~0.4 s | **~56×** |
+| 预计算开销 | — | ~9 ms | — |
+| 求解步数 | 21 步 | 21 步 | 完全一致 ✅ |
+| 最终 JSON | — | — | 完全一致 ✅ |
+
+**输出路径不变**: 仍然写到 `cube_v2.json` / `cube_v2.webp`, 与 v2 完全兼容。
+
+```bash
+# 默认: stop=8, 完整求解到底层完成 → cube_v2.webp
+uv run v2.1.py
+# 只解到底面十字 (前 4 个里程碑), 快速验证
+uv run v2.1.py --stop 4
+# GUI 弹窗
+uv run v2.1.py --show
+```
+
+底层里程碑、progress 判定逻辑与 v2 完全相同 (见上文 v2 章节表格)。
+
 ## v3 - 完整 DFS 求解 (底层 + 第二层) + 剪枝优化
 
 **目标**: 在 v2 底层解的基础上, 继续求解**第二层四个棱块**。**初始魔方 `DEMO_CUBE_V3` 已经完成底层** (5 面纯色), 直接从 progress=8 出发向第二层推进。
