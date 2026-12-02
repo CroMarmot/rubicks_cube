@@ -212,6 +212,93 @@ def ops_axis(op_idx: int) -> int:
     return (op_idx // 3) // 2
 
 
+# ===========================================================================
+# CUBE 面访问函数 (替代 CUBE3D 的 3D 坐标函数)
+# 签名: f(cube, i, j) -> cube[face][i][j] 的颜色 int
+# 面顺序 [U, L, F, R, B, D] 与 config.py 一致
+# ===========================================================================
+from config import FACE_UP, FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK, FACE_DOWN
+
+
+def fc_up(cube: CUBE, i: int, j: int) -> int:
+    return cube[FACE_UP][i][j]
+
+def fc_left(cube: CUBE, i: int, j: int) -> int:
+    return cube[FACE_LEFT][i][j]
+
+def fc_front(cube: CUBE, i: int, j: int) -> int:
+    return cube[FACE_FRONT][i][j]
+
+def fc_right(cube: CUBE, i: int, j: int) -> int:
+    return cube[FACE_RIGHT][i][j]
+
+def fc_back(cube: CUBE, i: int, j: int) -> int:
+    return cube[FACE_BACK][i][j]
+
+def fc_down(cube: CUBE, i: int, j: int) -> int:
+    return cube[FACE_DOWN][i][j]
+
+
+# ===========================================================================
+# 预计算: sticker 置换表 (v2.1 / v3.1 共用)
+# ===========================================================================
+
+def build_id_cube(n: int = 3) -> CUBE:
+    """构造每个位置存 sticker id (0..6*n*n-1) 的 cube"""
+    cube = []
+    sid = 0
+    for _ in range(6):
+        face = []
+        for _ in range(n):
+            row = []
+            for _ in range(n):
+                row.append(sid)
+                sid += 1
+            face.append(row)
+        cube.append(face)
+    return cube
+
+
+def flatten(cube: CUBE) -> list[int]:
+    """把 6×n×n cube 拉平成长度 6*n*n 的 list"""
+    return [v for face in cube for row in face for v in row]
+
+
+def unflatten(flat: list[int], n: int = 3) -> CUBE:
+    """flatten 的逆"""
+    cube = []
+    idx = 0
+    for _ in range(6):
+        face = []
+        for _ in range(n):
+            row = flat[idx : idx + n]
+            face.append(row)
+            idx += n
+        cube.append(face)
+    return cube
+
+
+def precompute_ops(n: int = 3) -> dict[str, tuple[int, ...]]:
+    """
+    对 OPS 中每个操作, 预计算 sticker 置换表.
+    返回 dict: op_name -> perm_tuple, 其中 perm[new_sid] = old_sid
+    (flat_new[i] = flat_old[perm[i]])
+    """
+    id_cube3d = arr_to_3d(build_id_cube(n))
+    perms: dict[str, tuple[int, ...]] = {}
+    for name, op in OPS:
+        new_cube = cube3d_to_arr(op(id_cube3d), n=n)
+        perms[name] = tuple(flatten(new_cube))
+    return perms
+
+
+def apply_perm(cube: CUBE, perm: tuple[int, ...], n: int = 3) -> CUBE:
+    """把置换表应用到 cube 上, 返回新 cube"""
+    flat_old = flatten(cube)
+    flat_new = [flat_old[perm[i]] for i in range(6 * n * n)]
+    return unflatten(flat_new, n)
+
+
 # ---------- matplotlib 绘制 ----------
 def draw_cube_3d(ax, cube_3d: CUBE3D, title: str) -> None:
     """把一个 CUBE3D 画到给定 3d axes 上"""

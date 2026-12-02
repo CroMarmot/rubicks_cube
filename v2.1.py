@@ -2,10 +2,12 @@
 # 思路:
 #   1. 给 54 个 sticker 分配 id 0..53, 用旧的 3D dict 路径一次性预计算
 #      每个操作 (U/U2/U'/D/.../B') 作用在 sticker id 上的置换表 (tuple)
+#      (预计算函数已移到 utils.py 的 precompute_ops)
 #   2. progress 里程碑判定用 fc_up/fc_left/.../fc_down 直接读 cube 面
-#      没有 dict+str, 读起来和 v2 的 face_left(i,j) 完全一致
+#      (fc_* 面访问函数已移到 utils.py)
 #   3. DFS 全程用 CUBE (list[list[list[int]]]) 而不是 CUBE3D dict,
 #      旋转变成 54 次 list 下标访问, 省掉了 numpy matmul 和深层 dict 查找
+#      (旋转函数 apply_perm 已移到 utils.py)
 #   4. 输出路径保持 cube_v2.json / cube_v2.webp 不变, 与 v2 兼容
 #
 # 运行:
@@ -18,20 +20,17 @@ import time
 
 import matplotlib
 
-from config import (
-    CUBE,
-    DEMO_CUBE,
-    FACE_BACK,
-    FACE_DOWN,
-    FACE_FRONT,
-    FACE_LEFT,
-    FACE_RIGHT,
-    FACE_UP,
-)
+from config import CUBE, DEMO_CUBE
 from utils import (
     OPS,
-    arr_to_3d,
-    cube3d_to_arr,
+    apply_perm,
+    fc_back,
+    fc_down,
+    fc_front,
+    fc_left,
+    fc_right,
+    fc_up,
+    precompute_ops,
     show_3ds,
     show_arr,
     valid,
@@ -56,96 +55,6 @@ OUT_JSON = "cube_v2.json"
 
 def _progress_desc(p: int) -> str:
     return PROGRESS_NAME.get(p, f"progress={p}")
-
-
-# ===========================================================================
-# CUBE 面访问函数 (替代 v2 里的 face_up/face_left 等 3D 坐标函数)
-# 签名: f(cube, i, j) -> 该面 (i,j) 位置的颜色 int
-# 面顺序 [U, L, F, R, B, D] 与 config.py 中一致
-# ===========================================================================
-
-def fc_up(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_UP][i][j]
-
-def fc_left(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_LEFT][i][j]
-
-def fc_front(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_FRONT][i][j]
-
-def fc_right(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_RIGHT][i][j]
-
-def fc_back(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_BACK][i][j]
-
-def fc_down(cube: CUBE, i: int, j: int) -> int:
-    return cube[FACE_DOWN][i][j]
-
-
-# ===========================================================================
-# 预处理: 旧 3D dict → sticker 置换表
-# ===========================================================================
-
-def _build_id_cube(n: int = 3) -> CUBE:
-    """构造每个位置存 sticker id (0..6*n*n-1) 的 cube"""
-    cube = []
-    sid = 0
-    for _ in range(6):
-        face = []
-        for _ in range(n):
-            row = []
-            for _ in range(n):
-                row.append(sid)
-                sid += 1
-            face.append(row)
-        cube.append(face)
-    return cube
-
-
-def _flatten(cube: CUBE) -> list[int]:
-    return [v for face in cube for row in face for v in row]
-
-
-def _unflatten(flat: list[int], n: int = 3) -> CUBE:
-    cube = []
-    idx = 0
-    for _ in range(6):
-        face = []
-        for _ in range(n):
-            row = flat[idx : idx + n]
-            face.append(row)
-            idx += n
-        cube.append(face)
-    return cube
-
-
-def precompute_ops(n: int = 3) -> dict[str, tuple[int, ...]]:
-    """
-    对 OPS 中每个操作, 预计算 sticker 置换表.
-    返回 dict: op_name -> perm_tuple, 其中 perm[new_sid] = old_sid
-    (新位置放旧位置的值, 即 flat_new[i] = flat_old[perm[i]])
-    """
-    id_cube3d = arr_to_3d(_build_id_cube(n))
-    perms: dict[str, tuple[int, ...]] = {}
-    for name, op in OPS:
-        new_cube = cube3d_to_arr(op(id_cube3d), n=n)
-        perms[name] = tuple(_flatten(new_cube))
-    return perms
-
-
-# ===========================================================================
-# CUBE 级旋转 (用预计算置换)
-# ===========================================================================
-
-def apply_perm(cube: CUBE, perm: tuple[int, ...], n: int = 3) -> CUBE:
-    """
-    把一个置换表应用到 cube 上, 返回新的 cube.
-    perm[new_sid] = old_sid → flat_new[i] = flat_old[perm[i]]
-    """
-    flat_old = _flatten(cube)
-    flat_new = [flat_old[perm[i]] for i in range(6 * n * n)]
-    return _unflatten(flat_new, n)
 
 
 # ===========================================================================
@@ -328,6 +237,7 @@ def solve(
 
     # 3D 展示 (需要临时转回 cube3d)
     final_path = OUT_FILE if cur_progress == 8 else f"cube_v2.{cur_progress}.webp"
+    from utils import arr_to_3d
     cube3d_snaps = [arr_to_3d(s) for s in snapshots]
     show_3ds(cube3d_snaps, titles=titles, save_path=final_path, do_show=do_show)
 
