@@ -273,7 +273,7 @@ def solve(
         f"[{_progress_desc(cur_progress)}], DFS 总耗时 {total_dfs_time:.3f}s"
     )
 
-    # 每次都写 JSON (v5 下游也可接着用)
+    # 每次都写 JSON (供下游继续使用)
     final_cube = snapshots[-1]
     json_path = OUT_JSON if cur_progress == 36 else f"cube_v4.{cur_progress}.json"
     with open(json_path, "w", encoding="utf-8") as f:
