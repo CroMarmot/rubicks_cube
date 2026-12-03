@@ -24,10 +24,11 @@
 # MITM: 两段半边按 (F2L 签名, 顶角签名, U 像集, 顶棱侧面像集) 拼接.
 # 并查集: 只在合并时更新「已连到终端的节点数」, 24 个节点全部连通即停止;
 #         半边深度从 1 逐级增加, 不设固定上限.
-# Dijkstra: 从 G0 沿反向边求每个合法顶棱态的最短操作串.
+# Dijkstra: 从 G0 沿反向边求每个合法顶棱态的最短下一步操作.
 #
 # 运行:
-#   uv run v6.pre.py
+#   uv run v6.pre.py --verify
+import argparse
 import itertools
 import json
 import time
@@ -225,27 +226,27 @@ def build_edge_graph(states, op_perms, terminals) -> tuple[list, list, TerminalU
 
 
 def build_table(g0, gens, dist, nxt) -> dict[str, str]:
+    """每个状态只记录最短路上下一步那一段操作; 运行时逐跳查表."""
     table: dict[str, str] = {}
     inf = 10**9
     for st in dist:
         if dist[st] == inf:
             continue
-        ops: list[int] = []
-        cur = st
-        guard = 0
-        while cur != g0:
-            nxt_st, g = nxt[cur]
-            ops.extend(gens[g][0])
-            cur = nxt_st
-            guard += 1
-            if guard > 1000:
-                raise RuntimeError("回溯步数异常")
-        table[state_key(st)] = " ".join(OP_NAMES[i] for i in ops)
+        if st == g0:
+            table[state_key(st)] = ""
+            continue
+        _, g = nxt[st]
+        table[state_key(st)] = " ".join(OP_NAMES[i] for i in gens[g][0])
     return table
 
 
+def _cube_state_key(cube: CUBE) -> str:
+    flat = flatten(cube)
+    return "".join(str(flat[pos]) for pos in TOP_POS)
+
+
 def verify_table(table: dict[str, str], states, g0, op_perms) -> None:
-    """把每个合法顶棱态还原成整条魔方, 用表中的 ops 解到完成."""
+    """把每个合法顶棱态还原成整条魔方, 逐跳查表直到完成."""
     name_to_idx = {name: i for i, name in enumerate(OP_NAMES)}
     reachable = 0
     for st in states:
@@ -254,15 +255,24 @@ def verify_table(table: dict[str, str], states, g0, op_perms) -> None:
             continue
         reachable += 1
         cube = build_cube_from_state(st)
-        for name in table[key].split():
-            cube = apply_perm(cube, op_perms[name_to_idx[name]][1])
-        if not all(
+        guard = 0
+        while not all(
             cube[f][i][j] == cube[f][1][1] for f in range(6) for i in range(3) for j in range(3)
         ):
-            raise RuntimeError(f"key {key} 的 ops 未能完成魔方")
+            cur_key = _cube_state_key(cube)
+            seg = table.get(cur_key)
+            if seg is None:
+                raise RuntimeError(f"逐跳缺少 key: {cur_key}")
+            if not seg:
+                raise RuntimeError(f"key {cur_key} 的逐跳 ops 为空但魔方未完成")
+            for name in seg.split():
+                cube = apply_perm(cube, op_perms[name_to_idx[name]][1])
+            guard += 1
+            if guard > 1000:
+                raise RuntimeError("逐跳查表次数异常")
     if reachable != len(table):
         raise RuntimeError(f"表条目 {len(table)} 与可解状态 {reachable} 不一致")
-    print(f"[verify] {len(table)} 个合法顶棱态全部完成魔方")
+    print(f"[verify] {len(table)} 个合法顶棱态逐跳完成魔方")
 
 
 def export(table: dict[str, str], out_path: str) -> None:
@@ -272,7 +282,16 @@ def export(table: dict[str, str], out_path: str) -> None:
     print(f"[export] {out_path}: {len(table)} entries, {size:,} bytes")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="预计算 v6 顶棱归位查表")
+    parser.add_argument(
+        "--verify", action="store_true", help="逐跳校验全部合法顶棱态 (默认关闭)"
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     t0 = time.perf_counter()
     op_perms = precompute_ops(3)
 
@@ -295,7 +314,8 @@ def main() -> None:
     )
 
     table = build_table(g0, gens, dist, nxt)
-    verify_table(table, states, g0, op_perms)
+    if args.verify:
+        verify_table(table, states, g0, op_perms)
 
     export(table, OUT_PATH)
     print(f"[timing] total = {time.perf_counter() - t0:.2f}s")

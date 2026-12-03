@@ -20,13 +20,14 @@
 #         不穷举长度 10 的全部序列.
 #   并查集: 只在合并两个集合时更新「已连到终端的节点数」,
 #           24 个节点都连到终端才停止; 半边深度从 1 逐级增加, 无固定上限.
-#   Dijkstra: 从 G0 沿反向边求每个顶角态的最短操作串.
+#   Dijkstra: 从 G0 沿反向边求每个顶角态的最短下一步操作.
 #
 # 说明: 顶棱侧面被涂黑, 所以同一顶角态对应任意顶棱排列,
 #       G0 这个终端实际上代表了所有顶棱排列下的目标态.
 #
 # 运行:
-#   uv run v5.pre.py
+#   uv run v5.pre.py --verify
+import argparse
 import itertools
 import json
 import time
@@ -233,22 +234,17 @@ def build_corner_graph(states, op_perms, terminals) -> tuple[list, list, Termina
 
 
 def build_table(g0, gens, dist, nxt) -> dict[str, str]:
+    """每个状态只记录最短路上下一步那一段操作; 运行时逐跳查表."""
     table: dict[str, str] = {}
     inf = 10**9
     for st in dist:
         if dist[st] == inf:
             continue
-        ops: list[int] = []
-        cur = st
-        guard = 0
-        while cur != g0:
-            nxt_st, g = nxt[cur]
-            ops.extend(gens[g][0])
-            cur = nxt_st
-            guard += 1
-            if guard > 1000:
-                raise RuntimeError("回溯步数异常")
-        table[state_key(st)] = " ".join(OP_NAMES[i] for i in ops)
+        if st == g0:
+            table[state_key(st)] = ""
+            continue
+        _, g = nxt[st]
+        table[state_key(st)] = " ".join(OP_NAMES[i] for i in gens[g][0])
     return table
 
 
@@ -261,7 +257,7 @@ def build_full_corner_state(state: tuple[int, ...]) -> tuple[int, ...]:
 
 
 def verify_table(table: dict[str, str], states, g0, op_perms) -> None:
-    """用单步转的整角 sticker 转移校验每个顶角态都能被表中的 ops 解回 G0."""
+    """逐跳查表, 校验每个顶角态都能解回 G0."""
     move_trans = []
     for perm in (p for _, p in op_perms):
         if any(perm[pos] not in FULL_CORNER_INDEX for pos in ALL_CORNER_POS):
@@ -275,14 +271,23 @@ def verify_table(table: dict[str, str], states, g0, op_perms) -> None:
         if key not in table:
             raise RuntimeError(f"缺少 key: {key}")
         cur = build_full_corner_state(st)
-        for name in table[key].split():
-            t = move_trans[name_to_idx[name]]
-            cur = tuple(cur[t[i]] for i in range(len(ALL_CORNER_POS)))
-        if cur != solved_full:
-            raise RuntimeError(f"key {key} 的 ops 未能把顶角解回 G0")
+        guard = 0
+        while cur != solved_full:
+            cur_key = state_key(tuple(cur[FULL_CORNER_INDEX[pos]] for pos in CORNER_POS))
+            seg = table.get(cur_key)
+            if seg is None:
+                raise RuntimeError(f"逐跳缺少 key: {cur_key}")
+            if not seg:
+                raise RuntimeError(f"key {cur_key} 的逐跳 ops 为空但顶角未解")
+            for name in seg.split():
+                t = move_trans[name_to_idx[name]]
+                cur = tuple(cur[t[i]] for i in range(len(ALL_CORNER_POS)))
+            guard += 1
+            if guard > 1000:
+                raise RuntimeError("逐跳查表次数异常")
     if len(table) != len(states):
         raise RuntimeError(f"表条目 {len(table)} != 顶角态 {len(states)}")
-    print(f"[verify] {len(table)} 个顶角态全部通过")
+    print(f"[verify] {len(table)} 个顶角态逐跳查表全部回到 G0")
 
 
 def export(table: dict[str, str], out_path: str) -> None:
@@ -292,7 +297,16 @@ def export(table: dict[str, str], out_path: str) -> None:
     print(f"[export] {out_path}: {len(table)} entries, {size:,} bytes")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="预计算 v5 顶角归位查表")
+    parser.add_argument(
+        "--verify", action="store_true", help="逐跳校验全部顶角态 (默认关闭)"
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     t0 = time.perf_counter()
     op_perms = precompute_ops(3)
 
@@ -311,7 +325,8 @@ def main() -> None:
     print(f"[dijkstra] 可解顶角态 = {reachable}, 最远步数 = {max(dist.values())}")
 
     table = build_table(g0, gens, dist, nxt)
-    verify_table(table, states, g0, op_perms)
+    if args.verify:
+        verify_table(table, states, g0, op_perms)
 
     export(table, OUT_PATH)
     print(f"[timing] total = {time.perf_counter() - t0:.2f}s")

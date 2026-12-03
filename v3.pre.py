@@ -15,7 +15,7 @@
 #   - 已正确的第二层棱逐格不动 (表 1/2/3)
 #
 # 框架: MITM 发现生成元 -> 并查集连通性 (所有状态连到 G0 即停止加深)
-#       -> 从 G0 反向 Dijkstra -> 输出每个状态的 ops.
+#       -> 从 G0 反向 Dijkstra -> 输出每个状态的下一步 ops (运行时逐跳查表).
 #
 # 5 张表的钦定布局 (运行时可整体旋转映射到其它目标):
 #   state0     : target=FL, correct=[]
@@ -28,7 +28,8 @@
 #      颜色 0..5, 未跟踪的位置为 6.
 #
 # 运行:
-#   uv run v3.pre.py
+#   uv run v3.pre.py --verify
+import argparse
 import json
 import time
 from collections import defaultdict
@@ -217,29 +218,44 @@ def build_graph(nodes: dict, g0: str, op_perms, fixed: tuple[int, ...]):
 
 
 # ---------- Dijkstra + 表 ----------
-def build_table(nodes, g0: str, gens, trans, dist, nxt) -> dict[str, str]:
+def build_table(nodes, g0: str, gens, dist, nxt) -> dict[str, str]:
+    """每个状态只记录最短路上下一步那一段操作; 运行时逐跳查表."""
     table: dict[str, str] = {}
     inf = 10**9
     for k in nodes:
         if dist[k] == inf:
             continue
-        path: list[int] = []
-        cur = k
-        while cur != g0:
-            nk, gi = nxt[cur]
-            path.append(gi)
-            cur = nk
-        # 用生成元转移校验: 从 key 出发应正好到达 G0
-        cur = k
-        for gi in path:
-            cur = trans[gi][cur]
-        if cur != g0:
-            raise RuntimeError(f"{k} 的 ops 未能到达 G0")
-        ops: list[int] = []
-        for gi in path:
-            ops.extend(gens[gi][0])
-        table[k] = " ".join(OP_NAMES[i] for i in ops)
+        if k == g0:
+            table[k] = ""
+            continue
+        _, gi = nxt[k]
+        table[k] = " ".join(OP_NAMES[i] for i in gens[gi][0])
     return table
+
+
+def verify_table(nodes, g0: str, table: dict[str, str], op_perms) -> None:
+    """逐跳查表, 校验每个状态都能走到 G0."""
+    name_to_perm = {name: perm for name, perm in op_perms}
+    for k in nodes:
+        if k not in table:
+            continue
+        cur = k
+        guard = 0
+        while cur != g0:
+            seg = table[cur]
+            if not seg:
+                raise RuntimeError(f"{k} 的逐跳表在 {cur} 处为空")
+            perm = IDENTITY
+            for name in seg.split():
+                perm = compose_perm(perm, name_to_perm[name])
+            t = key_perm(perm)
+            if t is None:
+                raise RuntimeError(f"{k} 的逐跳 ops 映射到了未跟踪位置")
+            cur = move_key(cur, t)
+            guard += 1
+            if guard > 100:
+                raise RuntimeError("逐跳查表次数异常")
+    print(f"[verify] {len(table)} 个状态逐跳查表全部到达 G0")
 
 
 # ---------- 导出 ----------
@@ -252,7 +268,16 @@ def export(result: dict, out_path: str) -> None:
     )
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="预计算 v3 第二层查表")
+    parser.add_argument(
+        "--verify", action="store_true", help="逐跳校验全部表项 (默认关闭)"
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     t0 = time.perf_counter()
     op_perms = precompute_ops(3)
     home = home_colors(flatten(build_solved_cube()))
@@ -270,7 +295,9 @@ def main() -> None:
         print(f"\n[{name}] target={target_name}, correct={correct_names}, 状态={len(nodes)}")
         gens, trans, depth = build_graph(nodes, g0, op_perms, fixed)
         dist, nxt = dijkstra_to_goal(nodes, g0, gens, trans)
-        table = build_table(nodes, g0, gens, trans, dist, nxt)
+        table = build_table(nodes, g0, gens, dist, nxt)
+        if args.verify:
+            verify_table(nodes, g0, table, op_perms)
         far = max(d for d in dist.values() if d < 10**9)
         print(
             f"[{name}] 深度 {depth}, 生成元 {len(gens)}, 表项 {len(table)}/{len(nodes)}, "

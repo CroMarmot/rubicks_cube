@@ -4,7 +4,8 @@
 #   1. 统计当前第二层已正确的棱数 (0/1/2邻/2对/3)
 #   2. 选对应的预计算表
 #   3. 通过 y 轴旋转 (0/90/180/270) 把当前布局映射到该表的钦定布局
-#   4. 构造 16 位 key, 查表得到 ops, 再把 ops 的转法反向旋转回当前朝向后应用
+#   4. 构造 16 位 key, 查表得到下一段 ops, 逐跳查询直到目标棱正确,
+#      再把 ops 的转法反向旋转回当前朝向后应用
 #   5. 重复直到 4 条第二层棱全部正确
 #
 # 旋转映射全部在运行时临时计算, v3.pre.json 里没有存储任何旋转结果.
@@ -304,16 +305,29 @@ def solve_steps(
         # 同一状态可能有多个合法的 (旋转, 目标棱). 全部试算后选:
         #   1. 应用后已正确棱最多 (可能一次多对几个)
         #   2. 步数最短
+        # 表里每项只给「下一步」, 所以这里在表内逐跳走, 直到目标棱正确.
         choices = []
         for k, target in valid_pairs(correct, incorrect, canon_correct, canon_target):
             key = build_key(k, target, canon_correct, f)
-            ops = table["map"].get(key)
-            if ops is None:
-                continue
-            names = [map_op(op, k) for op in ops.split()]
             sim = cube
-            for op in names:
-                sim = apply_perm(sim, op_perms[name_to_idx[op]][1])
+            names: list[str] = []
+            usable = True
+            while target not in middle_correct(flatten(sim)):
+                ops = table["map"].get(build_key(k, target, canon_correct, flatten(sim)))
+                if ops is None:
+                    usable = False
+                    break
+                seg = [map_op(op, k) for op in ops.split()]
+                if not seg:
+                    usable = False
+                    break
+                for op in seg:
+                    sim = apply_perm(sim, op_perms[name_to_idx[op]][1])
+                    names.append(op)
+                if len(names) > 100:
+                    raise RuntimeError(f"{name} 逐跳查表次数异常")
+            if not usable:
+                continue
             after_set = middle_correct(flatten(sim))
             # 必须保持已正确的棱, 且目标棱变正确
             if not correct <= after_set or target not in after_set:

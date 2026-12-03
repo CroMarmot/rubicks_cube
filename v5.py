@@ -6,10 +6,10 @@
 #
 # 原理:
 #   v5.pre.py 搜索保持 F2L + 顶面全黄的生成元, 在 24 个顶角置换态上
-#   做 Dijkstra, 把「顶层 21 格颜色 (顶棱侧面涂黑) -> 解法」写入 v5.pre.json.
+#   做 Dijkstra, 把「顶层 21 格颜色 (顶棱侧面涂黑) -> 下一步操作」写入 v5.pre.json.
 #   本文件只做三件事:
 #     1. 计算 21 格 key: 顶棱侧面 = 6, 其余用「颜色 -> 面索引」归一化
-#     2. 查表拿到操作串并应用
+#     2. 逐跳查表拿到下一段操作并应用
 #     3. 检查 4 个顶角是否归位
 #
 # 运行:
@@ -123,7 +123,7 @@ def solve(
             snapshots.append(cur)
             titles.append(f"#{len(all_names)}  {name}")
         macros += 1
-        if macros > 10:
+        if macros > 100:
             raise RuntimeError("查表循环异常")
 
     t_total = time.perf_counter() - t_start

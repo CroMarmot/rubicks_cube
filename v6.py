@@ -5,10 +5,10 @@
 #
 # 原理:
 #   v6.pre.py 搜索「保持 F2L + 顶角已解 + 顶面全黄」的生成元,
-#   在 24 个顶棱置换态上做 Dijkstra, 把「顶层 21 格颜色 -> 解法」
+#   在 24 个顶棱置换态上做 Dijkstra, 把「顶层 21 格颜色 -> 下一步操作」
 #   写入 v6.pre.json. 本文件只做三件事:
 #     1. 计算 21 格 key (颜色按 6 个中心块归一化, 不再有 black)
-#     2. 查表拿到操作串并应用
+#     2. 逐跳查表拿到下一段操作并应用
 #     3. 检查整条魔方是否完成
 #
 # 运行:
@@ -101,19 +101,27 @@ def solve(
     print("[v6] 查表求解顶棱 (完成魔方)")
 
     t_start = time.perf_counter()
-    key = top_key(cur)
-    ops = table.get(key)
-    if ops is None:
-        raise RuntimeError(f"当前状态不在预计算表中: {key}")
-    for name in ops.split():
-        cur = apply_perm(cur, op_perms[name_to_idx[name]][1])
-        all_names.append(name)
-        snapshots.append(cur)
-        titles.append(f"#{len(all_names)}  {name}")
+    macros = 0
+    while not is_solved(cur):
+        key = top_key(cur)
+        ops = table.get(key)
+        if ops is None:
+            raise RuntimeError(f"当前状态不在预计算表中: {key}")
+        names = ops.split()
+        if not names:
+            raise RuntimeError(f"魔方未完成但表中 ops 为空: {key}")
+        for name in names:
+            cur = apply_perm(cur, op_perms[name_to_idx[name]][1])
+            all_names.append(name)
+            snapshots.append(cur)
+            titles.append(f"#{len(all_names)}  {name}")
+        macros += 1
+        if macros > 10:
+            raise RuntimeError("查表循环异常")
 
     t_total = time.perf_counter() - t_start
     cur_progress = progress(cur)
-    print(f"\n[v6] 完成! {len(all_names)} 步, progress={cur_progress}")
+    print(f"\n[v6] 完成! {macros} 段 / {len(all_names)} 步, progress={cur_progress}")
     if all_names:
         print(f"  解法: {' '.join(all_names)}")
     print(f"  耗时 {t_total:.4f}s")
