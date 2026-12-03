@@ -1,12 +1,19 @@
-# v3.1: v3 的 CUBE 优化版 (逻辑不变, DFS 全程用 CUBE + 置换表)
-# 底层 + 第二层, 带剪枝优化 (同面跳过 + 同轴乱序跳过)
+# v3.py — 用 v3.pre.json 求解第二层
+#
+# 流程:
+#   1. 统计当前第二层已正确的棱数 (0/1/2邻/2对/3)
+#   2. 选对应的预计算表
+#   3. 通过 y 轴旋转 (0/90/180/270) 把当前布局映射到该表的钦定布局
+#   4. 构造 16 位 key, 查表得到 ops, 再把 ops 的转法反向旋转回当前朝向后应用
+#   5. 重复直到 4 条第二层棱全部正确
+#
+# 旋转映射全部在运行时临时计算, v3.pre.json 里没有存储任何旋转结果.
 #
 # 运行:
-#   uv run v3.1.py --stop 13              # 解第一个第二层棱
-#   uv run v3.1.py --input cube_v2.4.json # 读 v2 中间态继续推进
-#   uv run v3.1.py --stop 8               # 只到底层完成 (cube_v2.json 已是 0 步)
-#   uv run v3.1.py --stop 28              # 完整到底层 + 第二层 (可能较久, 但比 v3 快很多)
+#   uv run v3.py
+#   uv run v3.py --input cube_v2.json --show
 import argparse
+import importlib.util
 import json
 import time
 from pathlib import Path
@@ -22,57 +29,198 @@ from config import (
     FACE_RIGHT,
     FACE_UP,
 )
-from utils import (
-    OPS,
-    OPS_FACE,
-    apply_perm,
-    arr_to_3d,
-    ops_axis,
-    precompute_ops,
-    show_3ds,
-    show_arr,
-    valid,
-)
+from utils import OPS, apply_perm, arr_to_3d, flatten, precompute_ops, show_3ds, show_arr, valid
 
-# 默认输入文件 (v2 底层解, progress=8)
+# ---------- 常量 ----------
 DEFAULT_INPUT = "cube_v2.json"
-
-# 里程碑描述 (v3 独有, 第二层 9-28 数字过密, 只列关键节点)
-_PROGRESS_NAME: dict[int, str] = {
-    0: "初始状态",
-    1: "底面十字-前边",
-    2: "底面十字-前后",
-    3: "底面十字-前左后",
-    4: "底面十字 (四边齐)",
-    5: "底面四角-前左",
-    6: "底面四角-前左前右",
-    7: "底面四角-前三",
-    8: "底层完成",
-    13: "第二层 1/4",
-    18: "第二层 2/4",
-    23: "第二层 3/4",
-    28: "底层 + 第二层全完成",
-}
-
-
-def _progress_desc(p: int) -> str:
-    return _PROGRESS_NAME.get(p, f"progress={p}")
-
-
-# 写死的输出文件
+TABLE_FILE = "v3.pre.json"
 OUT_FILE = "cube_v3.webp"
 OUT_JSON = "cube_v3.json"
 
+MIDDLE_GROUPS = (4, 5, 6, 7)  # FL, FR, RB, BL
 
-# ---------- progress (扩展到底层 + 第二层, 0-28, CUBE 版) ----------
+
+def _load_pre_defs():
+    """从 v3.pre.py 读取 key 的位置定义, 保证与预计算完全一致."""
+    path = Path(__file__).with_name("v3.pre.py")
+    spec = importlib.util.spec_from_file_location("v3_pre_defs", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("无法加载 v3.pre.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+PRE = _load_pre_defs()
+EDGE_GROUPS = PRE.EDGE_GROUPS
+KEY_INDEX = PRE.KEY_INDEX
+NAME_TO_GROUP = PRE.NAME_TO_GROUP
+
+
+def _home() -> dict[int, tuple[int, int]]:
+    solved = [[[f for _ in range(3)] for _ in range(3)] for f in range(6)]
+    flat = flatten(solved)
+    return {i: (flat[a], flat[b]) for i, (_, a, b) in enumerate(EDGE_GROUPS)}
+
+
+HOME = _home()
+
+
+# ---------- 旋转映射 ----------
+def rot_group(g: int, k: int) -> int:
+    """y 轴旋转 k 次后, 棱位 g 的新下标 (顶层 0..3, 中层 4..7)."""
+    for _ in range(k % 4):
+        g = (g + 1) % 4 if g < 4 else 4 + (g - 4 + 1) % 4
+    return g
+
+
+# 颜色 (面) 的同向映射: L->F->R->B->L, U/D 不变
+COLOR_FWD = {0: 0, 1: 2, 2: 3, 3: 4, 4: 1, 5: 5}
+
+
+def map_color(color: int, k: int) -> int:
+    for _ in range(k % 4):
+        color = COLOR_FWD[color]
+    return color
+
+
+def _sticker_point(f: int, i: int, j: int):
+    """sticker 的 (位置, 法向), 坐标系与 config 的面编号一致."""
+    if f == 0:  # U
+        return (j - 1, 1, i - 1), (0, 1, 0)
+    if f == 5:  # D
+        return (j - 1, -1, 1 - i), (0, -1, 0)
+    if f == 2:  # F
+        return (j - 1, 1 - i, 1), (0, 0, 1)
+    if f == 4:  # B
+        return (1 - j, 1 - i, -1), (0, 0, -1)
+    if f == 3:  # R
+        return (1, 1 - i, 1 - j), (1, 0, 0)
+    return (-1, 1 - i, j - 1), (-1, 0, 0)  # L
+
+
+def _rot_y(p):
+    x, y, z = p
+    return (z, y, -x)
+
+
+def _build_y_perm() -> list[int]:
+    lookup = {}
+    for f in range(6):
+        for i in range(3):
+            for j in range(3):
+                p, n = _sticker_point(f, i, j)
+                lookup[(p, n)] = f * 9 + i * 3 + j
+    perm = [0] * 54
+    for f in range(6):
+        for i in range(3):
+            for j in range(3):
+                p, n = _sticker_point(f, i, j)
+                perm[f * 9 + i * 3 + j] = lookup[(_rot_y(p), _rot_y(n))]
+    return perm
+
+
+Y_PERM = _build_y_perm()
+
+
+def _build_move_maps() -> list[dict[str, str]]:
+    """y 轴旋转 k 次后, 每个转法对应的实际转法 (含 ' 方向变化)."""
+    op_perms = precompute_ops(3)
+    by_perm = {tuple(perm): name for name, perm in op_perms}
+    maps = []
+    for k in range(4):
+        rk = list(range(54))
+        for _ in range(k):
+            rk = [Y_PERM[rk[i]] for i in range(54)]
+        inv = [0] * 54
+        for a, b in enumerate(rk):
+            inv[b] = a
+        table = {}
+        for name, p in op_perms:
+            conj = tuple(inv[p[rk[i]]] for i in range(54))
+            table[name] = by_perm[conj]
+        maps.append(table)
+    return maps
+
+
+MOVE_MAPS = _build_move_maps()
+
+
+def map_op(name: str, k: int) -> str:
+    """把钦定朝向下的转法映射回当前朝向."""
+    return MOVE_MAPS[k % 4][name]
+
+
+# ---------- 状态判断 ----------
+def middle_correct(f: list[int]) -> set[int]:
+    return {
+        g
+        for g in MIDDLE_GROUPS
+        if f[EDGE_GROUPS[g][1]] == HOME[g][0] and f[EDGE_GROUPS[g][2]] == HOME[g][1]
+    }
+
+
+def find_target(f: list[int], target: int) -> tuple[int, tuple[int, int]] | None:
+    """找到目标棱当前所在的棱位和实际颜色顺序."""
+    want = set(HOME[target])
+    for slot, (_, a, b) in enumerate(EDGE_GROUPS):
+        if f[a] != f[b] and {f[a], f[b]} == want:
+            return slot, (f[a], f[b])
+    return None
+
+
+def table_name(correct: set[int]) -> str:
+    n = len(correct)
+    if n == 0:
+        return "state0"
+    if n == 1:
+        return "state1"
+    if n == 2:
+        a, b = sorted(correct)
+        return "state2_adj" if (b - a) in (1, 3) else "state2_opp"
+    return "state3"
+
+
+def valid_pairs(
+    correct: set[int], incorrect: list[int], canon_correct: set[int], canon_target: int
+) -> list[tuple[int, int]]:
+    """所有能把当前布局映射到钦定布局的 (旋转, 目标棱)."""
+    pairs = []
+    for k in range(4):
+        if {rot_group(c, k) for c in correct} != canon_correct:
+            continue
+        for target in incorrect:
+            if rot_group(target, k) == canon_target:
+                pairs.append((k, target))
+    return pairs
+
+
+def build_key(k: int, target: int, canon_correct: set[int], f: list[int]) -> str:
+    hit = find_target(f, target)
+    if hit is None:
+        raise RuntimeError(f"找不到目标棱 {target}")
+    slot, (ca, cb) = hit
+    canon_slot = rot_group(slot, k)
+    a, b = EDGE_GROUPS[canon_slot][1], EDGE_GROUPS[canon_slot][2]
+
+    vals = ["6"] * 16
+    for cg in canon_correct:
+        ga, gb = EDGE_GROUPS[cg][1], EDGE_GROUPS[cg][2]
+        vals[KEY_INDEX[ga]] = str(HOME[cg][0])
+        vals[KEY_INDEX[gb]] = str(HOME[cg][1])
+    vals[KEY_INDEX[a]] = str(map_color(ca, k))
+    vals[KEY_INDEX[b]] = str(map_color(cb, k))
+    return "".join(vals)
+
+
+# ---------- progress (底层 + 第二层, 0-28) ----------
 def progress(cube: CUBE) -> int:
-    """只针对 3 阶魔方"""
+    """只针对 3 阶魔方: 底面十字 / 底层四角 / 第二层四棱."""
     p = 0
 
     def c(face: int, i: int, j: int) -> int:
         return cube[face][i][j]
 
-    # 底面十字
     if c(FACE_LEFT, 2, 1) == c(FACE_LEFT, 1, 1) and c(FACE_DOWN, 1, 0) == c(FACE_DOWN, 1, 1):
         p += 1
     if c(FACE_FRONT, 2, 1) == c(FACE_FRONT, 1, 1) and c(FACE_DOWN, 0, 1) == c(FACE_DOWN, 1, 1):
@@ -84,7 +232,6 @@ def progress(cube: CUBE) -> int:
     if p != 4:
         return p
 
-    # 底面四角
     if (
         c(FACE_LEFT, 2, 2) == c(FACE_LEFT, 1, 1)
         and c(FACE_FRONT, 2, 0) == c(FACE_FRONT, 1, 1)
@@ -112,7 +259,6 @@ def progress(cube: CUBE) -> int:
     if p != 8:
         return p
 
-    # 第二层 4 个棱 (每个归位 +5 分, 5 > 4 保证"归位棱数 > 半步状态数")
     if c(FACE_LEFT, 1, 2) == c(FACE_LEFT, 1, 1) and c(FACE_FRONT, 1, 0) == c(FACE_FRONT, 1, 1):
         p += 5
     if c(FACE_FRONT, 1, 2) == c(FACE_FRONT, 1, 1) and c(FACE_RIGHT, 1, 0) == c(FACE_RIGHT, 1, 1):
@@ -122,7 +268,6 @@ def progress(cube: CUBE) -> int:
     if c(FACE_BACK, 1, 2) == c(FACE_BACK, 1, 1) and c(FACE_LEFT, 1, 0) == c(FACE_LEFT, 1, 1):
         p += 5
 
-    # 第二层中间半步状态 (每个 +1 分)
     if c(FACE_LEFT, 0, 1) == c(FACE_LEFT, 1, 1) and c(FACE_UP, 1, 0) == c(FACE_FRONT, 1, 1):
         p += 1
     if c(FACE_FRONT, 0, 1) == c(FACE_FRONT, 1, 1) and c(FACE_UP, 2, 1) == c(FACE_RIGHT, 1, 1):
@@ -135,151 +280,126 @@ def progress(cube: CUBE) -> int:
     return p  # 28 = 底层 + 第二层全完成
 
 
-# ---------- DFS (v3 独有剪枝, 逻辑不变, 只换 CUBE) ----------
-
-def dfs(
-    state_path: list[CUBE],
-    op_path: list[int],
-    remain: int,
-    stop: int,
-    op_perms: list[tuple[str, tuple[int, ...]]],
-) -> bool:
-    if progress(state_path[-1]) >= stop:
-        return True
-    if remain <= 0:
-        return False
-
-    last_idx = op_path[-1]
-    last_face = OPS_FACE[last_idx]
-    last_axis = ops_axis(last_idx)
-
-    for idx in range(len(OPS)):
-        cur_face = OPS_FACE[idx]
-        # 剪枝 1: 不要连续旋转同一个面
-        if cur_face == last_face:
-            continue
-        cur_axis = ops_axis(idx)
-        # 剪枝 2: 同轴连续时, 操作序号必须递减, 避免对称路径重复搜索
-        if cur_axis == last_axis and idx > last_idx:
-            continue
-
-        _, perm = op_perms[idx]
-        state_path.append(apply_perm(state_path[-1], perm))
-        op_path.append(idx)
-        if dfs(state_path, op_path, remain - 1, stop, op_perms):
-            return True
-        state_path.pop()
-        op_path.pop()
-    return False
-
-
+# ---------- 求解 ----------
 def solve_steps(
     cube: CUBE,
-    stop: int,
-    op_perms: list[tuple[str, tuple[int, ...]]],
-) -> tuple[list[CUBE], list[str]]:
-    """返回 (states, ops)"""
+    tables: dict,
+    op_perms,
+    name_to_idx: dict[str, int],
+) -> tuple[list[CUBE], list[str], list[dict]]:
+    """纯求解: 返回 (所有状态的快照, 完整操作序列, 每阶段日志)."""
     states: list[CUBE] = [cube]
-    opidxs: list[int] = [-1]  # 哨兵, 让剪枝在 depth=0 不触发
-    dep = 1
-    while not dfs(states, opidxs, dep, stop, op_perms):
-        dep += 1
-        print(f"  dep = {dep}")
-    ops = [OPS[i][0] for i in opidxs[1:]]
-    states = states[:1] + states[1:]  # 保持 states[0] = 输入
-    return states, ops
+    names_all: list[str] = []
+    logs: list[dict] = []
+
+    while len(middle_correct(flatten(cube))) < 4:
+        f = flatten(cube)
+        correct = middle_correct(f)
+        name = table_name(correct)
+        table = tables[name]
+        canon_correct = {NAME_TO_GROUP[c] for c in table["correct"]}
+        canon_target = NAME_TO_GROUP[table["target"]]
+        incorrect = [g for g in MIDDLE_GROUPS if g not in correct]
+
+        # 同一状态可能有多个合法的 (旋转, 目标棱). 全部试算后选:
+        #   1. 应用后已正确棱最多 (可能一次多对几个)
+        #   2. 步数最短
+        choices = []
+        for k, target in valid_pairs(correct, incorrect, canon_correct, canon_target):
+            key = build_key(k, target, canon_correct, f)
+            ops = table["map"].get(key)
+            if ops is None:
+                continue
+            names = [map_op(op, k) for op in ops.split()]
+            sim = cube
+            for op in names:
+                sim = apply_perm(sim, op_perms[name_to_idx[op]][1])
+            after_set = middle_correct(flatten(sim))
+            # 必须保持已正确的棱, 且目标棱变正确
+            if not correct <= after_set or target not in after_set:
+                continue
+            choices.append((len(after_set), -len(names), k, target, key, names))
+        if not choices:
+            raise RuntimeError(f"{name} 没有可用候选")
+
+        after_n, _, k, target, key, names = max(choices, key=lambda c: (c[0], c[1]))
+        target_name = next(g_name for g_name, g_idx in NAME_TO_GROUP.items() if g_idx == target)
+        logs.append(
+            {
+                "table": name,
+                "rotate": k * 90,
+                "target": target_name,
+                "key": key,
+                "steps": len(names),
+                "after": after_n,
+            }
+        )
+
+        for op in names:
+            cube = apply_perm(cube, op_perms[name_to_idx[op]][1])
+            names_all.append(op)
+            states.append(cube)
+
+        now = middle_correct(flatten(cube))
+        if target not in now or not correct <= now:
+            raise RuntimeError(f"{name} 应用后目标/已正确棱被破坏")
+        if len(logs) > 10:
+            raise RuntimeError("查表次数异常")
+
+    return states, names_all, logs
 
 
-# ---------- 求解主流程 ----------
-def solve(
-    cube: CUBE,
-    *,
-    stop: int = 28,
-    do_show: bool = False,
-) -> None:
+def solve(cube, tables: dict, do_show: bool = False) -> None:
     valid(cube)
-
     if not do_show:
         matplotlib.use("Agg")
 
-    n = len(cube[0])
-    print(f"[v3.1] 预计算 sticker 置换表 (n={n}) ...", flush=True)
-    t_pre0 = time.perf_counter()
-    op_perms = precompute_ops(n)
-    t_pre = time.perf_counter() - t_pre0
-    print(f"[v3.1] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
+    op_perms = precompute_ops(3)
+    name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
+    t0 = time.perf_counter()
+    print(f"[v3] 输入 progress={progress(cube)}")
 
-    snapshots: list[CUBE] = [cube]
-    titles: list[str] = ["init"]
-
-    cur = cube
-    cur_progress = progress(cur)
-    global_step = 0
-    milestones: list[dict] = []
-
-    print(f"[v3.1] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
-
-    t_dfs_start = time.perf_counter()
-    for dst_step in range(1, stop + 1):
-        if progress(cur) >= dst_step:
-            continue
-        states, ops = solve_steps(cur, dst_step, op_perms)
+    states, names, logs = solve_steps(cube, tables, op_perms, name_to_idx)
+    for log in logs:
         print(
-            f"  progress → {dst_step} [{_progress_desc(dst_step)}]: "
-            f"{len(ops)} 步  = {' '.join(ops)}"
+            f"[v3] {log['table']}: 旋转 {log['rotate']}°, 目标 {log['target']}, "
+            f"key={log['key']}, {log['steps']} 步, 预计已正确 {log['after']}/4"
         )
-        milestones.append(
-            {
-                "progress": dst_step,
-                "name": _progress_desc(dst_step),
-                "steps": len(ops),
-                "ops": ops,
-            }
-        )
-        for s, name in zip(states[1:], ops):
-            global_step += 1
-            snapshots.append(s)
-            titles.append(f"#{global_step}  {name}")
-        cur = states[-1]
-        cur_progress = progress(cur)
 
-    total_dfs_time = time.perf_counter() - t_dfs_start
+    final = states[-1]
+    elapsed = time.perf_counter() - t0
     print(
-        f"\n[v3.1] 完成! 共 {global_step} 步, 最终 progress={cur_progress} "
-        f"[{_progress_desc(cur_progress)}], DFS 总耗时 {total_dfs_time:.3f}s"
+        f"\n[v3] 第二层完成! {len(logs)} 次查表 / {len(names)} 步, "
+        f"progress={progress(final)}, 耗时 {elapsed:.4f}s"
     )
+    if names:
+        print(f"  解法: {' '.join(names)}")
 
-    # 每次都写 JSON (v3 下游也可接着用)
-    final_cube = snapshots[-1]
-    json_path = OUT_JSON if cur_progress == 28 else f"cube_v3.{cur_progress}.json"
-    with open(json_path, "w", encoding="utf-8") as f:
-        f.write("[\n")
-        for i, face in enumerate(final_cube):
-            face_json = json.dumps(face, separators=(",", ":"))
-            f.write(f"  {face_json}")
-            if i < len(final_cube) - 1:
-                f.write(",")
-            f.write("\n")
-        f.write("]\n")
-    print(f"[v3.1] JSON 已保存到 {json_path}")
+    with open(OUT_JSON, "w", encoding="utf-8") as fh:
+        fh.write("[\n")
+        for i, face in enumerate(final):
+            fh.write(f"  {json.dumps(face, separators=(',', ':'))}")
+            fh.write(",\n" if i < len(final) - 1 else "\n")
+        fh.write("]\n")
+    print(f"[v3] JSON 已保存到 {OUT_JSON}")
 
-    # 终端展开输出 (color_print 彩色)
-    for snap, t in zip(snapshots, titles):
-        p = progress(snap)
-        print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
+    titles = ["init"] + [f"#{i}  {name}" for i, name in enumerate(names, 1)]
+    for snap, title in zip(states, titles):
+        print(f"\n=== {title}  (progress={progress(snap)}) ===")
         show_arr(snap)
 
-    # 完成 (cur_progress==28) 才叫 cube_v3.webp, 否则带进度号
-    final_path = OUT_FILE if cur_progress == 28 else f"cube_v3.{cur_progress}.webp"
-    cube3d_snaps = [arr_to_3d(s) for s in snapshots]
-    show_3ds(cube3d_snaps, titles=titles, save_path=final_path, do_show=do_show)
+    show_3ds(
+        [arr_to_3d(s) for s in states],
+        titles=titles,
+        save_path=OUT_FILE,
+        do_show=do_show,
+    )
 
 
-def load_cube(path: str) -> CUBE:
-    """从 JSON 文件加载魔方; 不存在则报错"""
+def load_cube(path: str):
     p = Path(path)
     if not p.exists():
-        raise FileNotFoundError(f"输入文件 {path} 不存在. 先跑 v2.py 生成 cube_v2.json")
+        raise FileNotFoundError(f"输入文件 {path} 不存在")
     with open(p, encoding="utf-8") as f:
         cube = json.load(f)
     valid(cube)
@@ -287,22 +407,23 @@ def load_cube(path: str) -> CUBE:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v3.1 (CUBE 优化 + 剪枝)")
+    parser = argparse.ArgumentParser(description="Rubik cube v3 (查表求解第二层)")
     parser.add_argument(
         "--input", type=str, default=DEFAULT_INPUT, help=f"输入 JSON (默认 {DEFAULT_INPUT})"
     )
+    parser.add_argument(
+        "--table", type=str, default=TABLE_FILE, help=f"预计算表 (默认 {TABLE_FILE})"
+    )
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
-    parser.add_argument("--stop", type=int, default=28, help="求解到第几个 progress 节点 (max 28)")
     args = parser.parse_args()
 
-    cube = load_cube(args.input)
-    print(f"[v3.1] 输入 {args.input} (当前 progress={progress(cube)})")
+    table_path = Path(args.table)
+    if not table_path.exists():
+        raise FileNotFoundError(f"预计算表 {args.table} 不存在, 请先运行 uv run v3.pre.py")
+    tables = json.loads(table_path.read_text(encoding="utf-8"))
 
-    solve(
-        cube,
-        stop=args.stop,
-        do_show=args.show,
-    )
+    cube = load_cube(args.input)
+    solve(cube, tables, do_show=args.show)
 
 
 if __name__ == "__main__":

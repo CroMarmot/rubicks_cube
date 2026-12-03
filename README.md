@@ -10,6 +10,16 @@
 | **顶角归位 (v5)** | **魔方完成 (v6)** | |
 | [<img src="cube_v5.webp" width="240" alt="顶角归位">](cube_v5.webp) | [<img src="cube_v6.webp" width="240" alt="魔方完成">](cube_v6.webp) | |
 
+## cube.json - 初始魔方
+
+`cube.json` 保存默认打乱的初始魔方，面顺序 `[U, L, F, R, B, D]`，颜色编码与 `config.py` 一致（0=黄, 1=蓝, 2=红, 3=绿, 4=橙, 5=白）。
+
+`config.py` 启动时读取该文件并暴露为 `DEMO_CUBE`，v0 / v1 / v2 / v2.1 / rc 共用同一份初始状态；修改初始魔方只需改这个 JSON。
+
+```bash
+uv run v0.py   # 终端彩色展开图
+```
+
 ## v0 - 终端彩色展开图
 
 ```bash
@@ -90,24 +100,22 @@ uv run v2.1.py --show
 
 底层里程碑、progress 判定逻辑与 v2 完全相同 (见上文 v2 章节表格)。
 
-## v3 - 完整 DFS 求解 (底层 + 第二层) + 剪枝优化
+## v3 - 第二层查表求解 (预计算 + 运行时旋转映射)
 
-**目标**: 在 v2 底层解的基础上, 继续求解**第二层四个棱块**。**初始魔方 `DEMO_CUBE_V3` 已经完成底层** (5 面纯色), 直接从 progress=8 出发向第二层推进。
+**目标**: 在 v2 底层解的基础上, 继续求解**第二层四个棱块**。输入为底层完成的魔方 (progress=8)。
 
-**剪枝策略** (原版 v3 独有, 显著缩小搜索空间):
-1. **同面跳过** —— 不要连续旋转同一个面
-2. **同轴乱序跳过** —— 同轴两组面 (U↔D, L↔R, F↔B) 连续旋转时, 操作序号必须递减, 避免对称路径重复搜索 (12~15 种可选操作 → 数量级优化)
-
-**progress 计分**: 第二层每个棱块**归位** +5 分, 中间**半步状态** +1 分。5 > 4 保证 "归位棱数 > 所有半步状态数", 使完整解唯一落在 progress=28。
+**核心**:
+1. **预计算** — `v3.pre.py` 按「已正确棱数 0/1/2邻/2对/3」生成 5 张表; 节点只跟踪目标棱 + 已正确棱, 其余 black, key 为 16 位。
+2. **MITM + 并查集** — 半边逐级加深, 用 F2L + 已正确棱签名拼接生成元; 并查集所有节点连到 G0 即停止。
+3. **Dijkstra** — 每张表从 G0 反向求最短 ops。
+4. **运行时旋转映射** — 每次统计当前已正确棱并选表; 枚举 4 个 y 轴旋转与目标棱的组合, 构造钦定 key 查表, 再用运行时计算的旋转共轭把 ops 映射回当前朝向。
+5. **候选择优** — 同一状态的所有合法 (旋转, 目标棱) 都试算, 优先「应用后已正确棱最多」, 其次「步数最短」; 一次操作多拼好几条棱时会自动跳过后续阶段。
 
 ```bash
-# 默认: stop=28, 完整解到底层 + 第二层 (可能耗时数分钟) → cube_v3.webp
+# 生成预计算表 → v3.pre.json
+uv run v3.pre.py
+# 默认: 从 cube_v2.json 出发 → cube_v3.json / cube_v3.webp
 uv run v3.py
-# 只解第一个第二层棱 (progress 8→13), 验证剪枝效率
-uv run v3.py --stop 13
-# 命令行彩色展开图, 每个旋转一张
-uv run v3.py --stop 13 --cli
-# GUI 弹窗
 uv run v3.py --show
 ```
 
@@ -163,10 +171,22 @@ uv run v3.py --show
 uv run v4.pre.py
 # 2) 默认: 从 cube_v3.json 出发, 查表解到顶面全黄 → cube_v4.json / cube_v4.webp
 uv run v4.py
-# 从别的中间态继续 / GUI 弹窗
-uv run v4.py --input cube_v3.13.json
 uv run v4.py --show
 ```
 
-**默认流水线**: `v2.1 → v3 → v4.pre → v4`。旧的 DFS 版 v4 已归档为 `v4.unused.py`。
+**默认流水线**: `v2.1 → v3.pre → v3 → v4.pre → v4 → v5 → v6`（v5/v6 查表的预计算表分别为 `v5.pre.json` / `v6.pre.json`）。旧的 DFS 版 v3 / v4 已分别归档为 `v3.unused.py` / `v4.unused.py`。
+
+## rc.py - 一键完整求解
+
+`rc.py` 把 `v2.1 → v3 → v4 → v5 → v6` 串成一次运行。它不含任何预计算逻辑，但启动时会检查 `v3.pre.json / v4.pre.json / v5.pre.json / v6.pre.json` 是否存在，缺失时提示先运行对应的 `v*.pre.py`。
+
+- 输入：`cube.json`（经 `config.DEMO_CUBE` 加载）
+- 输出：`cube_rc.json`（完成态）、`cube_rc.webp`（初始态到完成态的全部过程）
+
+```bash
+uv run rc.py
+uv run rc.py --show   # GUI 弹窗
+```
+
+实测（当前 `cube.json`）：v2.1 20 步 + v3 23 步 + v4 18 步 + v5 9 步 + v6 0 步，共 **70 步**，最终 progress=44，耗时约 0.4s。
 
