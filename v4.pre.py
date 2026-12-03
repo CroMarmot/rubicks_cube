@@ -21,16 +21,30 @@
 #
 # 运行:
 #   uv run v4.pre.py
-import heapq
 import json
 import time
 from collections import defaultdict
 from pathlib import Path
 
-from config import CUBE, FACE_BACK, FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_UP, YELLOW
+from config import CUBE, FACE_UP, YELLOW
+from pre_common import (
+    F2L_FLAT,
+    IDENTITY,
+    OP_NAMES,
+    SEARCH_MOVES,
+    SIDE_FACES,
+    TerminalUnionFind,
+    build_solved_cube,
+    compose_perm,
+    connect_with_union_find,
+    dijkstra_to_goal,
+    enumerate_halves,
+    f2l_signature,
+    fixes_f2l,
+    inverse_perm,
+)
 from utils import (
     OPS,
-    OPS_FACE,
     apply_perm,
     flatten,
     precompute_ops,
@@ -41,10 +55,7 @@ from utils import (
 )
 
 # ---------- 常量 ----------
-SIDE_FACES = (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
-OP_NAMES = tuple(name for name, _ in OPS)
 OUT_PATH = "v4.pre.json"
-IDENTITY = tuple(range(54))
 N_NODES = 1296  # 2^4 棱翻转 × 3^4 角 twist
 
 # 顶层 21 格 / 4 棱 / 4 角: 由 utils 的几何函数推导
@@ -53,26 +64,10 @@ TOP_INDEX = {pos: i for i, pos in enumerate(TOP_POS)}
 TOP_EDGES = top_edges()
 TOP_CORNERS = top_corners()
 
-# F2L 的 33 个 sticker 位置 (U 面 + 侧面 row0 之外的其余位置)
-F2L_FLAT = tuple(
-    f * 9 + i * 3 + j
-    for f in range(6)
-    for i in range(3)
-    for j in range(3)
-    if not (f == FACE_UP or (f in SIDE_FACES and i == 0))
-)
-
-# 搜索使用的单步转: 排除 D (D 会直接破坏底层, 不属于顶层操作)
-SEARCH_MOVES = tuple(i for i in range(len(OPS)) if OPS_FACE[i] != 1)
-
 
 # ===========================================================================
 # 1. 基础工具
 # ===========================================================================
-
-
-def build_solved_cube() -> CUBE:
-    return [[[f for _ in range(3)] for _ in range(3)] for f in range(6)]
 
 
 def top_mask(cube: CUBE) -> str:
@@ -88,30 +83,9 @@ def is_top_yellow(cube: CUBE) -> bool:
     return all(cube[FACE_UP][r][c] == YELLOW for r in range(3) for c in range(3))
 
 
-def _compose(p: tuple[int, ...], q: tuple[int, ...]) -> tuple[int, ...]:
-    """先应用 p 再应用 q: new[i] = old[p[q[i]]]"""
-    return tuple(p[q[i]] for i in range(54))
-
-
-def _inverse(p: tuple[int, ...]) -> tuple[int, ...]:
-    q = [0] * 54
-    for i, v in enumerate(p):
-        q[v] = i
-    return tuple(q)
-
-
-def _fixes_f2l(perm: tuple[int, ...]) -> bool:
-    return all(perm[i] == i for i in F2L_FLAT)
-
-
-def _f2l_signature(perm: tuple[int, ...]) -> tuple[int, ...]:
-    """perm 在 F2L 33 格上的取值, 用于 MITM 拼接匹配."""
-    return tuple(perm[i] for i in F2L_FLAT)
-
-
 def _f2l_requirement(perm: tuple[int, ...]) -> tuple[int, ...]:
     """前置半边 perm 需要的后半边逆签名."""
-    inv = _inverse(perm)
+    inv = inverse_perm(perm)
     return tuple(inv[i] for i in F2L_FLAT)
 
 
@@ -200,25 +174,6 @@ def build_terminals() -> list[int]:
 # ===========================================================================
 
 
-def enumerate_halves(op_perms, depth: int) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
-    """枚举长度 1..depth 的半边序列 (排除 D, 相邻不同面)."""
-    halves: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
-
-    def dfs(seq: tuple[int, ...], perm: tuple[int, ...], remaining: int) -> None:
-        halves.append((seq, perm))
-        if remaining == 0:
-            return
-        last_face = OPS_FACE[seq[-1]]
-        for m in SEARCH_MOVES:
-            if OPS_FACE[m] == last_face:
-                continue
-            dfs(seq + (m,), _compose(perm, op_perms[m][1]), remaining - 1)
-
-    for m in SEARCH_MOVES:
-        dfs((m,), op_perms[m][1], depth - 1)
-    return halves
-
-
 def discover_fresh_generators(op_perms, depth: int, processed: set) -> dict:
     """
     在给定半边深度下, 找出所有「拼接后 F2L 33 格不动」的新生成元.
@@ -227,13 +182,13 @@ def discover_fresh_generators(op_perms, depth: int, processed: set) -> dict:
     halves = enumerate_halves(op_perms, depth)
     buckets: dict[tuple[int, ...], list] = defaultdict(list)
     for seq, perm in halves:
-        buckets[_f2l_signature(perm)].append((seq, perm))
+        buckets[f2l_signature(perm)].append((seq, perm))
 
     fresh: dict[tuple[int, ...], tuple[int, ...]] = {}
     # 单步生成元 (U / U2 / U')
     for m in SEARCH_MOVES:
         perm = op_perms[m][1]
-        if perm in processed or not _fixes_f2l(perm):
+        if perm in processed or not fixes_f2l(perm):
             continue
         fresh[perm] = (m,)
 
@@ -241,7 +196,7 @@ def discover_fresh_generators(op_perms, depth: int, processed: set) -> dict:
     for seq_s, perm_s in halves:
         requirement = _f2l_requirement(perm_s)
         for seq_t, perm_t in buckets.get(requirement, ()):
-            perm = _compose(perm_s, perm_t)
+            perm = compose_perm(perm_s, perm_t)
             if perm == IDENTITY or perm in processed:
                 continue
             seq = seq_s + seq_t
@@ -302,32 +257,25 @@ class UnionFind:
 # ===========================================================================
 
 
-def build_mask_graph(masks, op_perms, terminals) -> tuple[list, list, UnionFind]:
-    uf = UnionFind(masks.keys(), terminals)
-    gens: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
-    trans: list[dict[int, int]] = []
-    processed: set[tuple[int, ...]] = set()
-    depth = 0
+def build_mask_graph(masks, op_perms, terminals) -> tuple[list, list, TerminalUnionFind]:
+    def discover(depth: int, processed: set):
+        return discover_fresh_generators(op_perms, depth, processed)
 
-    # 不设固定最大深度: 由并查集的连通性 (1296 个节点都连到终端) 决定何时停止
-    while not uf.terminated:
-        depth += 1
-        fresh = discover_fresh_generators(op_perms, depth, processed)
-        ordered = sorted(fresh.items(), key=lambda kv: (len(kv[1]), kv[1]))
-        for perm, seq in ordered:
-            mp = {m: _indicator_to_mask(_apply_indicator(ind, perm)) for m, ind in masks.items()}
-            if len(set(mp.values())) != len(masks):
-                raise RuntimeError("生成元在 mask 上不是双射")
-            gens.append((seq, perm))
-            trans.append(mp)
-            processed.add(perm)
-            for a, b in mp.items():
-                uf.union(a, b)
+    def make_transition(perm: tuple[int, ...]):
+        mp = {m: _indicator_to_mask(_apply_indicator(ind, perm)) for m, ind in masks.items()}
+        if len(set(mp.values())) != len(masks):
+            raise RuntimeError("生成元在 mask 上不是双射")
+        return perm, mp
+
+    def log(depth: int, added: int, _fresh_count: int, total_gens: int, uf) -> None:
         print(
-            f"[mitm] 半边深度 {depth}: 新增生成元 {len(ordered)}, 累计 {len(gens)}, "
+            f"[mitm] 半边深度 {depth}: 新增生成元 {added}, 累计 {total_gens}, "
             f"终端连通 {uf.covered}/{uf.total}, 并查集 {uf.merges} 次合并"
         )
 
+    gens, trans, depth, uf = connect_with_union_find(
+        masks.keys(), terminals, discover, make_transition, log
+    )
     print(f"[connect] 连通性达成于半边深度 {depth} (最大操作跨度 {2 * depth})")
     return gens, trans, uf
 
@@ -335,28 +283,6 @@ def build_mask_graph(masks, op_perms, terminals) -> tuple[list, list, UnionFind]
 # ===========================================================================
 # 6. Dijkstra + 查表生成
 # ===========================================================================
-
-
-def dijkstra_from_g0(masks, g0_mask: int, gens, trans) -> tuple[dict, dict]:
-    """从 G0 出发在反向边上做 Dijkstra: dist[mask] = 走到 G0 的最少步数."""
-    inv_trans = [{b: a for a, b in mp.items()} for mp in trans]
-    inf = 10**9
-    dist = {m: inf for m in masks}
-    nxt: dict[int, tuple[int, int]] = {}
-    dist[g0_mask] = 0
-    heap = [(0, g0_mask)]
-    while heap:
-        d, mask = heapq.heappop(heap)
-        if d != dist[mask]:
-            continue
-        for g, (seq, _) in enumerate(gens):
-            prev = inv_trans[g][mask]
-            nd = d + len(seq)
-            if nd < dist[prev]:
-                dist[prev] = nd
-                nxt[prev] = (mask, g)
-                heapq.heappush(heap, (nd, prev))
-    return dist, nxt
 
 
 def build_table(masks, g0_mask: int, gens, dist, nxt) -> dict[str, str]:
@@ -439,7 +365,7 @@ def main() -> None:
     gens, trans, _uf = build_mask_graph(masks, op_perms, terminals)
 
     g0_mask = terminals[0]
-    dist, nxt = dijkstra_from_g0(masks, g0_mask, gens, trans)
+    dist, nxt = dijkstra_to_goal(masks, g0_mask, gens, trans)
     reachable = sum(1 for m in masks if dist[m] < 10**9)
     print(f"[dijkstra] G0 连通类节点 = {reachable}")
 

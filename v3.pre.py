@@ -29,7 +29,6 @@
 #
 # 运行:
 #   uv run v3.pre.py
-import heapq
 import json
 import time
 from collections import defaultdict
@@ -43,15 +42,23 @@ from config import (
     FACE_RIGHT,
     FACE_UP,
 )
-from utils import OPS, OPS_FACE, flatten, precompute_ops
+from pre_common import (
+    IDENTITY,
+    OP_NAMES,
+    SEARCH_MOVES,
+    SIDE_FACES,
+    build_solved_cube,
+    compose_perm,
+    connect_with_union_find,
+    dijkstra_to_goal,
+    enumerate_halves,
+    inverse_perm,
+)
+from utils import flatten, precompute_ops
 
 # ---------- 常量 ----------
-OP_NAMES = tuple(name for name, _ in OPS)
 OUT_PATH = "v3.pre.json"
-IDENTITY = tuple(range(54))
 BLANK = 6
-
-SIDE_FACES = (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
 
 
 def _sticker(face: int, row: int, col: int) -> int:
@@ -80,9 +87,6 @@ BOTTOM_FLAT = tuple(_sticker(FACE_DOWN, i, j) for i in range(3) for j in range(3
     _sticker(f, 2, j) for f in SIDE_FACES for j in range(3)
 )
 
-# 搜索使用的单步转: 排除 D (D 会直接破坏底层)
-SEARCH_MOVES = tuple(i for i in range(len(OPS)) if OPS_FACE[i] != 1)
-
 # 5 张表: (名字, 目标棱, 已正确棱)
 TABLES = (
     ("state0", "FL", ()),
@@ -94,22 +98,6 @@ TABLES = (
 
 
 # ---------- 基础工具 ----------
-def build_solved_cube():
-    return [[[f for _ in range(3)] for _ in range(3)] for f in range(6)]
-
-
-def _compose(p: tuple[int, ...], q: tuple[int, ...]) -> tuple[int, ...]:
-    """先应用 p 再应用 q: new[i] = old[p[q[i]]]"""
-    return tuple(p[q[i]] for i in range(54))
-
-
-def _inverse(p: tuple[int, ...]) -> tuple[int, ...]:
-    q = [0] * 54
-    for i, v in enumerate(p):
-        q[v] = i
-    return tuple(q)
-
-
 def _fixed_signature(perm: tuple[int, ...], fixed: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(perm[i] for i in fixed)
 
@@ -119,24 +107,6 @@ def home_colors(flat: list[int]) -> tuple[tuple[int, int], ...]:
 
 
 # ---------- MITM: 底层 + 已正确棱不动 ----------
-def enumerate_halves(op_perms, depth: int) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
-    halves: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
-
-    def dfs(seq: tuple[int, ...], perm: tuple[int, ...], remaining: int) -> None:
-        halves.append((seq, perm))
-        if remaining == 0:
-            return
-        last_face = OPS_FACE[seq[-1]]
-        for m in SEARCH_MOVES:
-            if OPS_FACE[m] == last_face:
-                continue
-            dfs(seq + (m,), _compose(perm, op_perms[m][1]), remaining - 1)
-
-    for m in SEARCH_MOVES:
-        dfs((m,), op_perms[m][1], depth - 1)
-    return halves
-
-
 def discover_generators(op_perms, depth: int, processed: set, fixed: tuple[int, ...]) -> dict:
     """发现固定 fixed 位置逐格不动的新生成元."""
     halves = enumerate_halves(op_perms, depth)
@@ -152,10 +122,10 @@ def discover_generators(op_perms, depth: int, processed: set, fixed: tuple[int, 
         fresh[perm] = (m,)
 
     for seq_s, perm_s in halves:
-        inv_s = _inverse(perm_s)
+        inv_s = inverse_perm(perm_s)
         requirement = tuple(inv_s[i] for i in fixed)
         for seq_t, perm_t in buckets.get(requirement, ()):
-            perm = _compose(perm_s, perm_t)
+            perm = compose_perm(perm_s, perm_t)
             if perm == IDENTITY or perm in processed:
                 continue
             if _fixed_signature(perm, fixed) != tuple(fixed):
@@ -219,100 +189,34 @@ def move_key(key: str, t: tuple[int, ...]) -> str:
     return "".join(key[t[i]] for i in range(16))
 
 
-# ---------- 并查集 ----------
-class UnionFind:
-    def __init__(self, nodes, terminals) -> None:
-        self.parent = {m: m for m in nodes}
-        self.size = {m: 1 for m in nodes}
-        self.term = {m: 0 for m in nodes}
-        for t in terminals:
-            if t in self.term:
-                self.term[t] = 1
-        self.covered = sum(1 for t in terminals if t in self.term)
-        self.total = len(self.parent)
-        self.terminated = self.covered >= self.total
-        self.merges = 0
-
-    def find(self, x):
-        while self.parent[x] != x:
-            self.parent[x] = self.parent[self.parent[x]]
-            x = self.parent[x]
-        return x
-
-    def union(self, a, b) -> bool:
-        ra, rb = self.find(a), self.find(b)
-        if ra == rb:
-            return False
-        if self.size[ra] < self.size[rb]:
-            ra, rb = rb, ra
-        if self.term[ra] == 0 and self.term[rb] > 0:
-            self.covered += self.size[ra]
-        elif self.term[rb] == 0 and self.term[ra] > 0:
-            self.covered += self.size[rb]
-        self.parent[rb] = ra
-        self.size[ra] += self.size[rb]
-        self.term[ra] += self.term[rb]
-        self.merges += 1
-        if not self.terminated and self.covered >= self.total:
-            self.terminated = True
-        return True
-
-
 # ---------- 建图 + 连通性 ----------
 def build_graph(nodes: dict, g0: str, op_perms, fixed: tuple[int, ...]):
     node_set = frozenset(nodes)
-    uf = UnionFind(nodes.keys(), [g0])
-    gens: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
-    trans: list[dict[str, str]] = []
-    processed: set[tuple[int, ...]] = set()
-    depth = 0
 
-    # 不设固定最大深度: 由并查集连通性决定何时停止加深
-    while not uf.terminated:
-        depth += 1
-        fresh = discover_generators(op_perms, depth, processed, fixed)
-        ordered = sorted(fresh.items(), key=lambda kv: (len(kv[1]), kv[1]))
-        used = 0
-        for perm, seq in ordered:
-            t = key_perm(perm)
-            if t is None:
-                continue
-            mp = {k: move_key(k, t) for k in nodes}
-            if not set(mp.values()) <= node_set:
-                continue
-            gens.append((seq, t))
-            trans.append(mp)
-            processed.add(perm)
-            used += 1
-            for a, b in mp.items():
-                uf.union(a, b)
-        print(f"  [mitm] 深度 {depth}: 新生成元 {used}/{len(fresh)}, 连通 {uf.covered}/{uf.total}")
+    def discover(depth: int, processed: set):
+        return discover_generators(op_perms, depth, processed, fixed)
 
+    def make_transition(perm: tuple[int, ...]):
+        t = key_perm(perm)
+        if t is None:
+            return None
+        mp = {k: move_key(k, t) for k in nodes}
+        if not set(mp.values()) <= node_set:
+            return None
+        return t, mp
+
+    def log(depth: int, added: int, fresh_count: int, _gens: int, uf) -> None:
+        print(
+            f"  [mitm] 深度 {depth}: 新生成元 {added}/{fresh_count}, 连通 {uf.covered}/{uf.total}"
+        )
+
+    gens, trans, depth, _uf = connect_with_union_find(
+        nodes.keys(), [g0], discover, make_transition, log
+    )
     return gens, trans, depth
 
 
 # ---------- Dijkstra + 表 ----------
-def dijkstra(nodes, g0: str, gens, trans):
-    inv = [{b: a for a, b in mp.items()} for mp in trans]
-    inf = 10**9
-    dist = {k: inf for k in nodes}
-    nxt: dict[str, tuple[str, int]] = {}
-    dist[g0] = 0
-    heap = [(0, g0)]
-    while heap:
-        d, k = heapq.heappop(heap)
-        if d != dist[k]:
-            continue
-        for gi, (seq, _t) in enumerate(gens):
-            prev = inv[gi][k]
-            nd = d + len(seq)
-            if nd < dist[prev]:
-                dist[prev] = nd
-                nxt[prev] = (k, gi)
-                heapq.heappush(heap, (nd, prev))
-    return dist, nxt
-
-
 def build_table(nodes, g0: str, gens, trans, dist, nxt) -> dict[str, str]:
     table: dict[str, str] = {}
     inf = 10**9
@@ -365,7 +269,7 @@ def main() -> None:
 
         print(f"\n[{name}] target={target_name}, correct={correct_names}, 状态={len(nodes)}")
         gens, trans, depth = build_graph(nodes, g0, op_perms, fixed)
-        dist, nxt = dijkstra(nodes, g0, gens, trans)
+        dist, nxt = dijkstra_to_goal(nodes, g0, gens, trans)
         table = build_table(nodes, g0, gens, trans, dist, nxt)
         far = max(d for d in dist.values() if d < 10**9)
         print(
