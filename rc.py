@@ -156,14 +156,15 @@ def solve(do_show: bool = False) -> None:
 
     # ---- v6: 顶棱归位 / 完成 ----
     n0 = len(all_ops)
-    key = m6.top_key(cur)
-    ops = table6.get(key)
-    if ops is None:
-        raise RuntimeError(f"v6 查表失败: {key}")
-    apply_names(ops.split(), "v6")
+    while not m6.is_solved(cur):
+        key = m6.top_key(cur)
+        ops = table6.get(key)
+        if ops is None:
+            raise RuntimeError(f"v6 查表失败: {key}")
+        if not ops.split():
+            raise RuntimeError(f"v6 表项为空但魔方未完成: {key}")
+        apply_names(ops.split(), "v6")
     stage_steps.append(("v6 完成", len(all_ops) - n0))
-    if not m6.is_solved(cur):
-        raise RuntimeError("v6 查表后魔方仍未完成")
     print(f"[v6] 完成! {len(all_ops) - n0} 步, progress={m4.progress(cur)}")
 
     elapsed = time.perf_counter() - t0

@@ -107,13 +107,13 @@ uv run v2.1.py --show
 **核心**:
 1. **预计算** — `v3.pre.py` 按「已正确棱数 0/1/2邻/2对/3」生成 5 张表; 节点只跟踪目标棱 + 已正确棱, 其余 black, key 为 16 位。
 2. **MITM + 并查集** — 半边逐级加深, 用 F2L + 已正确棱签名拼接生成元; 并查集所有节点连到 G0 即停止。
-3. **Dijkstra** — 每张表从 G0 反向求最短 ops。
-4. **运行时旋转映射** — 每次统计当前已正确棱并选表; 枚举 4 个 y 轴旋转与目标棱的组合, 构造钦定 key 查表, 再用运行时计算的旋转共轭把 ops 映射回当前朝向。
-5. **候选择优** — 同一状态的所有合法 (旋转, 目标棱) 都试算, 优先「应用后已正确棱最多」, 其次「步数最短」; 一次操作多拼好几条棱时会自动跳过后续阶段。
+3. **Dijkstra** — 每张表从 G0 反向求「下一步」的最短操作段; 表中每项只存这一段。
+4. **运行时旋转映射** — 每次统计当前已正确棱并选表; 枚举 4 个 y 轴旋转与目标棱的组合, 构造钦定 key 逐跳查表, 再用运行时计算的旋转共轭把每段 ops 映射回当前朝向。
+5. **候选择优** — 同一状态的所有合法 (旋转, 目标棱) 都试算到目标棱正确, 优先「应用后已正确棱最多」, 其次「步数最短」; 一次操作多拼好几条棱时会自动跳过后续阶段。
 
 ```bash
-# 生成预计算表 → v3.pre.json
-uv run v3.pre.py
+# 生成预计算表 → v3.pre.json（--verify 逐跳校验全部表项）
+uv run v3.pre.py --verify
 # 默认: 从 cube_v2.json 出发 → cube_v3.json / cube_v3.webp
 uv run v3.py
 uv run v3.py --show
@@ -174,7 +174,20 @@ uv run v4.py
 uv run v4.py --show
 ```
 
-**默认流水线**: `v2.1 → v3.pre → v3 → v4.pre → v4 → v5 → v6`（v5/v6 查表的预计算表分别为 `v5.pre.json` / `v6.pre.json`）。旧的 DFS 版 v3 / v4 已分别归档为 `v3.unused.py` / `v4.unused.py`。
+**默认流水线**: `v2.1 → v3.pre → v3 → v4.pre → v4 → v5.pre → v5 → v6.pre → v6`（查表的预计算表分别为 `v3.pre.json` / `v4.pre.json` / `v5.pre.json` / `v6.pre.json`）。旧的 DFS 版 v3 / v4 已分别归档为 `v3.unused.py` / `v4.unused.py`。
+
+## v5 / v6 - 顶角 / 顶棱归位
+
+- `v5.pre.py` → `v5.pre.json`（24 项, 1,138 B）; `v6.pre.py` → `v6.pre.json`（12 项, 580 B）; 均支持 `--verify` 逐跳校验。
+- `v5.py` 在保持 F2L + 顶面全黄的前提下把 4 个顶角逐跳归位; `v6.py` 再把 4 条顶棱逐跳归位, 完成魔方。
+- 运行时按 21 格颜色 key 逐跳查表, 表项只存最短路的下一段操作。
+
+```bash
+uv run v5.pre.py --verify
+uv run v5.py
+uv run v6.pre.py --verify
+uv run v6.py
+```
 
 ## rc.py - 一键完整求解
 
