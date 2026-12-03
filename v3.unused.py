@@ -1,11 +1,11 @@
-# v3.1: v3 的 CUBE 优化版 (逻辑不变, DFS 全程用 CUBE + 置换表)
+# v3.unused.py — 旧 DFS 版 v3 (已由查表版 v3.py 替代, 仅归档)
 # 底层 + 第二层, 带剪枝优化 (同面跳过 + 同轴乱序跳过)
 #
 # 运行:
-#   uv run v3.1.py --stop 13              # 解第一个第二层棱
-#   uv run v3.1.py --input cube_v2.4.json # 读 v2 中间态继续推进
-#   uv run v3.1.py --stop 8               # 只到底层完成 (cube_v2.json 已是 0 步)
-#   uv run v3.1.py --stop 28              # 完整到底层 + 第二层 (可能较久, 但比 v3 快很多)
+#   uv run v3.unused.py --stop 13              # 解第一个第二层棱
+#   uv run v3.unused.py --input cube_v2.4.json # 读 v2 中间态继续推进
+#   uv run v3.unused.py --stop 8               # 只到底层完成 (cube_v2.json 已是 0 步)
+#   uv run v3.unused.py --stop 28              # 完整到底层 + 第二层 (可能较久)
 import argparse
 import json
 import time
@@ -137,6 +137,7 @@ def progress(cube: CUBE) -> int:
 
 # ---------- DFS (v3 独有剪枝, 逻辑不变, 只换 CUBE) ----------
 
+
 def dfs(
     state_path: list[CUBE],
     op_path: list[int],
@@ -207,7 +208,7 @@ def solve(
     t_pre0 = time.perf_counter()
     op_perms = precompute_ops(n)
     t_pre = time.perf_counter() - t_pre0
-    print(f"[v3.1] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
+    print(f"[v3.1] 预计算完成, 耗时 {t_pre * 1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
 
     snapshots: list[CUBE] = [cube]
     titles: list[str] = ["init"]
