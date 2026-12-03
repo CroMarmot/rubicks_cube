@@ -9,10 +9,9 @@
 #
 # 不含任何 pre 预计算逻辑, 但运行前会检查:
 #   v3.pre.json / v4.pre.json / v5.pre.json / v6.pre.json
-# 缺失时提示先运行对应的 v*.pre.py.
+# 缺失时会自动运行对应的 v*.pre.py 生成; 生成失败才报错.
 #
 # 输出:
-#   cube_rc.json  最终完成态
 #   cube_rc.webp  从初始态到完成态的全部过程快照
 #
 # 运行:
@@ -21,6 +20,7 @@
 import argparse
 import importlib.util
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -34,7 +34,6 @@ from utils import OPS, apply_perm, arr_to_3d, precompute_ops, show_3ds, show_arr
 PROJECT = Path(__file__).resolve().parent
 PRE_TABLES = ("v3.pre.json", "v4.pre.json", "v5.pre.json", "v6.pre.json")
 OUT_FILE = "cube_rc.webp"
-OUT_JSON = "cube_rc.json"
 
 
 # ---------- 加载 ----------
@@ -50,24 +49,25 @@ def _load_module(filename: str, name: str):
 
 
 def check_pre_tables() -> None:
-    missing = [name for name in PRE_TABLES if not (PROJECT / name).exists()]
-    if missing:
-        hints = "\n".join(f"  uv run {name.replace('.json', '.py')}" for name in missing)
-        raise FileNotFoundError(f"缺少预计算表: {', '.join(missing)}\n请先运行:\n{hints}")
+    """检查预计算表; 缺失时先尝试运行对应的 v*.pre.py."""
+    for name in PRE_TABLES:
+        if (PROJECT / name).exists():
+            continue
+        script = name.replace(".json", ".py")
+        if not (PROJECT / script).exists():
+            raise FileNotFoundError(f"缺少 {name}, 且找不到生成脚本 {script}")
+        print(f"[rc] 缺少 {name}, 自动运行 {script} ...")
+        try:
+            subprocess.run([sys.executable, script], cwd=PROJECT, check=True)
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(f"生成 {name} 失败: {script} 退出码 {exc.returncode}") from exc
+        if not (PROJECT / name).exists():
+            raise RuntimeError(f"{script} 已运行, 但没有生成 {name}")
     print(f"[rc] 预计算表检查通过: {', '.join(PRE_TABLES)}")
 
 
 def load_table(name: str) -> dict[str, str]:
     return json.loads((PROJECT / name).read_text(encoding="utf-8"))
-
-
-def save_cube(cube: CUBE, path: str) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("[\n")
-        for i, face in enumerate(cube):
-            f.write(f"  {json.dumps(face, separators=(',', ':'))}")
-            f.write(",\n" if i < len(cube) - 1 else "\n")
-        f.write("]\n")
 
 
 # ---------- 主流程 ----------
@@ -172,9 +172,6 @@ def solve(do_show: bool = False) -> None:
         print(f"  {stage}: {steps} 步")
     if all_ops:
         print(f"  完整解法: {' '.join(all_ops)}")
-
-    save_cube(cur, OUT_JSON)
-    print(f"[rc] JSON 已保存到 {OUT_JSON}")
 
     # 终端展开: 每个快照
     for snap, title in zip(snapshots, titles):

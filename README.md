@@ -178,10 +178,10 @@ uv run v4.py --show
 
 ## rc.py - 一键完整求解
 
-`rc.py` 把 `v2.1 → v3 → v4 → v5 → v6` 串成一次运行。它不含任何预计算逻辑，但启动时会检查 `v3.pre.json / v4.pre.json / v5.pre.json / v6.pre.json` 是否存在，缺失时提示先运行对应的 `v*.pre.py`。
+`rc.py` 把 `v2.1 → v3 → v4 → v5 → v6` 串成一次运行。它不含任何预计算逻辑，但启动时会检查 `v3.pre.json / v4.pre.json / v5.pre.json / v6.pre.json`；缺失时会自动运行对应的 `v*.pre.py` 生成，生成失败才报错。
 
 - 输入：`cube.json`（经 `config.DEMO_CUBE` 加载）
-- 输出：`cube_rc.json`（完成态）、`cube_rc.webp`（初始态到完成态的全部过程）
+- 输出：`cube_rc.webp`（初始态到完成态的全部过程）
 
 ```bash
 uv run rc.py
