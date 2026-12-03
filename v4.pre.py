@@ -20,7 +20,8 @@
 #   6. 从 G0 做 Dijkstra, 生成 mask -> ops 表 (仅 G0 所在类 216 个).
 #
 # 运行:
-#   uv run v4.pre.py
+#   uv run v4.pre.py --verify
+import argparse
 import json
 import time
 from collections import defaultdict
@@ -286,21 +287,16 @@ def build_mask_graph(masks, op_perms, terminals) -> tuple[list, list, TerminalUn
 
 
 def build_table(masks, g0_mask: int, gens, dist, nxt) -> dict[str, str]:
+    """每个 mask 只记录最短路上下一步那一段操作; 运行时逐跳查表."""
     table: dict[str, str] = {}
     for mask in sorted(masks):
         if dist[mask] == 10**9:
             continue
-        ops: list[int] = []
-        cur = mask
-        guard = 0
-        while cur != g0_mask:
-            nxt_mask, g = nxt[cur]
-            ops.extend(gens[g][0])
-            cur = nxt_mask
-            guard += 1
-            if guard > 1000:
-                raise RuntimeError("回溯步数异常")
-        table[mask_to_key(mask)] = " ".join(OP_NAMES[i] for i in ops)
+        if mask == g0_mask:
+            table[mask_to_key(mask)] = ""
+            continue
+        _, g = nxt[mask]
+        table[mask_to_key(mask)] = " ".join(OP_NAMES[i] for i in gens[g][0])
     return table
 
 
@@ -322,7 +318,7 @@ def build_state_graph(g0k: tuple[int, ...], gen_perms) -> set[tuple[int, ...]]:
 
 
 def verify_table(table: dict[str, str], states: set, op_perms) -> None:
-    """校验: 同一 mask 的所有状态都能被同一段 ops 解到顶面全黄."""
+    """校验: 逐跳查表, 同一 mask 的所有状态都能走到顶面全黄."""
     groups: dict[str, list] = defaultdict(list)
     for fk in states:
         groups[top_mask(unflatten(list(fk)))].append(fk)
@@ -331,13 +327,19 @@ def verify_table(table: dict[str, str], states: set, op_perms) -> None:
         raise RuntimeError(f"有 {len(missing)} 个 mask 不在表中")
     name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
     for key, fks in groups.items():
-        op_idxs = [name_to_idx[name] for name in table[key].split()]
         for fk in fks:
             cube = unflatten(list(fk))
-            for op_idx in op_idxs:
-                cube = apply_perm(cube, op_perms[op_idx][1])
+            cur_key = key
+            guard = 0
+            while table[cur_key]:
+                for name in table[cur_key].split():
+                    cube = apply_perm(cube, op_perms[name_to_idx[name]][1])
+                cur_key = top_mask(cube)
+                guard += 1
+                if guard > 1000:
+                    raise RuntimeError("逐跳查表次数异常")
             if not is_top_yellow(cube):
-                raise RuntimeError(f"mask {key} 的 ops 无法解出组内全部状态")
+                raise RuntimeError(f"mask {key} 的逐跳 ops 无法解出组内全部状态")
     print(f"[verify] {len(groups)} 个 mask, {len(states)} 个状态全部通过")
 
 
@@ -348,8 +350,25 @@ def export(table: dict[str, str], out_path: str) -> None:
     print(f"[export] {out_path}: {len(table)} entries, {size:,} bytes")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="预计算 v4 顶面全黄查表")
+    parser.add_argument(
+        "--verify", action="store_true", help="校验 20736 个 F2L 合法状态 (默认关闭)"
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     t0 = time.perf_counter()
+    last = t0
+
+    def lap(label: str) -> None:
+        nonlocal last
+        now = time.perf_counter()
+        print(f"[timing] {label} = {now - last:.2f}s")
+        last = now
+
     op_perms = precompute_ops(3)
 
     masks = build_masks()
@@ -361,22 +380,30 @@ def main() -> None:
     if len(set(terminals)) != 6 or not all(t in masks for t in terminals):
         raise RuntimeError("终端构造失败")
     print("[terminals] G0 + 5 个错误态已生成")
+    lap("setup")
 
     gens, trans, _uf = build_mask_graph(masks, op_perms, terminals)
+    lap("search+graph")
 
     g0_mask = terminals[0]
     dist, nxt = dijkstra_to_goal(masks, g0_mask, gens, trans)
     reachable = sum(1 for m in masks if dist[m] < 10**9)
     print(f"[dijkstra] G0 连通类节点 = {reachable}")
+    lap("dijkstra")
 
     table = build_table(masks, g0_mask, gens, dist, nxt)
+    lap("table")
 
-    gen_perms = [perm for _, perm in gens]
-    states = build_state_graph(tuple(flatten(build_solved_cube())), gen_perms)
-    print(f"[graph] F2L 合法状态 = {len(states)}")
-    verify_table(table, states, op_perms)
+    if args.verify:
+        gen_perms = [perm for _, perm in gens]
+        states = build_state_graph(tuple(flatten(build_solved_cube())), gen_perms)
+        print(f"[graph] F2L 合法状态 = {len(states)}")
+        lap("state_graph")
+        verify_table(table, states, op_perms)
+        lap("verify")
 
     export(table, OUT_PATH)
+    lap("export")
     print(f"[timing] total = {time.perf_counter() - t0:.2f}s")
 
 
