@@ -22,7 +22,16 @@ from pathlib import Path
 import matplotlib
 
 from config import CUBE
-from utils import OPS, apply_perm, arr_to_3d, precompute_ops, show_3ds, show_arr, valid
+from utils import (
+    OPS,
+    apply_perm,
+    arr_to_3d,
+    precompute_ops,
+    show_3ds,
+    show_arr,
+    top_positions,
+    valid,
+)
 from v4 import progress
 
 # ---------- 常量 ----------
@@ -31,8 +40,8 @@ TABLE_FILE = "v6.pre.json"
 OUT_FILE = "cube_v6.webp"
 OUT_JSON = "cube_v6.json"
 
-# 顶层 21 格: U 面 9 格 + 侧面 row0 的 L/F/R/B 各 3 格
-TOP_POS = tuple(range(9)) + (9, 10, 11, 18, 19, 20, 27, 28, 29, 36, 37, 38)
+# 顶层 21 格: 由 utils 的几何函数推导
+TOP_POS = top_positions()
 
 
 # ---------- key / 目标判断 ----------

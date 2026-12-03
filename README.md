@@ -1,5 +1,15 @@
 # rubicks_cube
 
+## 各阶段终态
+
+各版本求解过程与终态快照（WebP，点击查看原图；图中最后一个子图为该阶段终态）：
+
+| 底层完成 (v2.1) | 第二层完成 (v3) | 顶面全黄 (v4) |
+|---|---|---|
+| [<img src="cube_v2.webp" width="240" alt="底层完成">](cube_v2.webp) | [<img src="cube_v3.webp" width="240" alt="第二层完成">](cube_v3.webp) | [<img src="cube_v4.webp" width="240" alt="顶面全黄">](cube_v4.webp) |
+| **顶角归位 (v5)** | **魔方完成 (v6)** | |
+| [<img src="cube_v5.webp" width="240" alt="顶角归位">](cube_v5.webp) | [<img src="cube_v6.webp" width="240" alt="魔方完成">](cube_v6.webp) | |
+
 ## v0 - 终端彩色展开图
 
 ```bash

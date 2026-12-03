@@ -9,8 +9,13 @@ from config import (
     COLOR_LETTER,
     CUBE,
     CUBE3D,
+    FACE_BACK,
     FACE_COORDS,
     FACE_DIR,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
     GREEN,
     MATPLOTLIB_COLORS,
     ORANGE,
@@ -26,6 +31,46 @@ try:
     _HAS_COLORAMA = True
 except ImportError:
     _HAS_COLORAMA = False
+
+
+# ---------- 顶层位置 (v4/v5/v6 共用) ----------
+def _up_sticker(row: int, col: int) -> int:
+    """U 面第 row 行第 col 列 sticker 的扁平下标."""
+    return FACE_UP * 9 + row * 3 + col
+
+
+def _side_sticker(face: int, col: int) -> int:
+    """侧面 row0 第 col 列 sticker 的扁平下标."""
+    return face * 9 + col
+
+
+def top_positions() -> tuple[int, ...]:
+    """顶层 21 格: U 面 9 格 + 侧面 row0 的 L/F/R/B 各 3 格."""
+    return tuple(range(FACE_UP * 9, FACE_UP * 9 + 9)) + tuple(
+        _side_sticker(face, col)
+        for face in (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
+        for col in range(3)
+    )
+
+
+def top_edges() -> tuple[tuple[int, int], ...]:
+    """4 条顶层棱 (U sticker, 侧面 sticker), 顺序 UB/UL/UF/UR."""
+    return (
+        (_up_sticker(0, 1), _side_sticker(FACE_BACK, 1)),  # UB
+        (_up_sticker(1, 0), _side_sticker(FACE_LEFT, 1)),  # UL
+        (_up_sticker(2, 1), _side_sticker(FACE_FRONT, 1)),  # UF
+        (_up_sticker(1, 2), _side_sticker(FACE_RIGHT, 1)),  # UR
+    )
+
+
+def top_corners() -> tuple[tuple[int, int, int], ...]:
+    """4 个顶层角 (U sticker, 侧面 sticker 1, 侧面 sticker 2), 顺序 UBL/UBR/UFR/ULF."""
+    return (
+        (_up_sticker(0, 0), _side_sticker(FACE_BACK, 2), _side_sticker(FACE_LEFT, 0)),  # UBL
+        (_up_sticker(0, 2), _side_sticker(FACE_BACK, 0), _side_sticker(FACE_RIGHT, 2)),  # UBR
+        (_up_sticker(2, 2), _side_sticker(FACE_FRONT, 2), _side_sticker(FACE_RIGHT, 0)),  # UFR
+        (_up_sticker(2, 0), _side_sticker(FACE_FRONT, 0), _side_sticker(FACE_LEFT, 2)),  # ULF
+    )
 
 
 # ---------- 基础校验 ----------
@@ -215,6 +260,7 @@ def ops_axis(op_idx: int) -> int:
 # ===========================================================================
 # 预计算: sticker 置换表 (v2.1 / v3.1 共用)
 # ===========================================================================
+
 
 def build_id_cube(n: int = 3) -> CUBE:
     """构造每个位置存 sticker id (0..6*n*n-1) 的 cube"""

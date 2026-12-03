@@ -28,7 +28,17 @@ from collections import defaultdict
 from pathlib import Path
 
 from config import CUBE, FACE_BACK, FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_UP, YELLOW
-from utils import OPS, OPS_FACE, apply_perm, flatten, precompute_ops, unflatten
+from utils import (
+    OPS,
+    OPS_FACE,
+    apply_perm,
+    flatten,
+    precompute_ops,
+    top_corners,
+    top_edges,
+    top_positions,
+    unflatten,
+)
 
 # ---------- 常量 ----------
 SIDE_FACES = (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
@@ -37,24 +47,11 @@ OUT_PATH = "v4.pre.json"
 IDENTITY = tuple(range(54))
 N_NODES = 1296  # 2^4 棱翻转 × 3^4 角 twist
 
-# 顶层 21 格: U 面 9 格 + 侧面 row0 的 L/F/R/B 各 3 格
-TOP_POS = tuple(range(9)) + (9, 10, 11, 18, 19, 20, 27, 28, 29, 36, 37, 38)
+# 顶层 21 格 / 4 棱 / 4 角: 由 utils 的几何函数推导
+TOP_POS = top_positions()
 TOP_INDEX = {pos: i for i, pos in enumerate(TOP_POS)}
-
-# 4 条顶层棱: (U 面 sticker, 侧面 sticker)
-TOP_EDGES = (
-    (1, 37),  # UB
-    (3, 10),  # UL
-    (7, 19),  # UF
-    (5, 28),  # UR
-)
-# 4 个顶层角: (U 面 sticker, 侧面 sticker 1, 侧面 sticker 2)
-TOP_CORNERS = (
-    (0, 38, 9),  # UBL
-    (2, 36, 29),  # UBR
-    (8, 20, 27),  # UFR
-    (6, 18, 11),  # ULF
-)
+TOP_EDGES = top_edges()
+TOP_CORNERS = top_corners()
 
 # F2L 的 33 个 sticker 位置 (U 面 + 侧面 row0 之外的其余位置)
 F2L_FLAT = tuple(
