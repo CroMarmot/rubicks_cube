@@ -8,9 +8,9 @@
 
 | 底层完成 (v2_1) | 第二层完成 (v3) | 顶面全黄 (v4) |
 |---|---|---|
-| [<img src="../cube3/cube_v2.webp" width="240" alt="底层完成">](../cube3/cube_v2.webp) | [<img src="../cube3/cube_v3.webp" width="240" alt="第二层完成">](../cube3/cube_v3.webp) | [<img src="../cube3/cube_v4.webp" width="240" alt="顶面全黄">](../cube3/cube_v4.webp) |
+| [<img src="./cube_v2.webp" width="240" alt="底层完成">](./cube_v2.webp) | [<img src="./cube_v3.webp" width="240" alt="第二层完成">](./cube_v3.webp) | [<img src="./cube_v4.webp" width="240" alt="顶面全黄">](./cube_v4.webp) |
 | **顶角归位 (v5)** | **魔方完成 (v6)** | |
-| [<img src="../cube3/cube_v5.webp" width="240" alt="顶角归位">](../cube3/cube_v5.webp) | [<img src="../cube3/cube_v6.webp" width="240" alt="魔方完成">](../cube3/cube_v6.webp) | |
+| [<img src="./cube_v5.webp" width="240" alt="顶角归位">](./cube_v5.webp) | [<img src="./cube_v6.webp" width="240" alt="魔方完成">](./cube_v6.webp) | |
 
 ## cube3.json - 初始魔方
 
