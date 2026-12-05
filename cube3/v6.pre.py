@@ -61,7 +61,7 @@ from utils import (
 )
 
 # ---------- 常量 ----------
-OUT_PATH = "v6.pre.json"
+OUT_PATH = str(Path(__file__).resolve().parent / "v6.pre.json")
 N_NODES = 24  # 4! 个顶棱置换
 
 # 顶层 21 格 / 4 棱 / 4 角: 由 utils 的几何函数推导

@@ -33,10 +33,10 @@ from config import (
 from utils import OPS, apply_perm, arr_to_3d, flatten, precompute_ops, show_3ds, show_arr, valid
 
 # ---------- 常量 ----------
-DEFAULT_INPUT = "cube_v2.json"
-TABLE_FILE = "v3.pre.json"
-OUT_FILE = "cube_v3.webp"
-OUT_JSON = "cube_v3.json"
+DEFAULT_INPUT = str(Path(__file__).resolve().parent / "cube_v2.json")
+TABLE_FILE = str(Path(__file__).resolve().parent / "v3.pre.json")
+OUT_FILE = str(Path(__file__).resolve().parent / "cube_v3.webp")
+OUT_JSON = str(Path(__file__).resolve().parent / "cube_v3.json")
 
 MIDDLE_GROUPS = (4, 5, 6, 7)  # FL, FR, RB, BL
 

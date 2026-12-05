@@ -41,3 +41,6 @@ ignore = [
     "RUF002",   # Docstring 含 × 乘号
     "RUF003",   # Comment 含 × 乘号
 ]
+
+[tool.ruff.lint.isort]
+known-first-party = ["config", "utils", "pre_common", "v3", "v4", "v5", "v6"]

@@ -17,6 +17,7 @@
 import argparse
 import json
 import time
+from pathlib import Path
 
 import matplotlib
 
@@ -28,7 +29,6 @@ from config import (
     FACE_FRONT,
     FACE_LEFT,
     FACE_RIGHT,
-    FACE_UP,
 )
 from utils import (
     OPS,
@@ -52,8 +52,8 @@ PROGRESS_NAME: dict[int, str] = {
     8: "底层完成",
 }
 
-OUT_FILE = "cube_v2.webp"
-OUT_JSON = "cube_v2.json"
+OUT_FILE = str(Path(__file__).resolve().parent / "cube_v2.webp")
+OUT_JSON = str(Path(__file__).resolve().parent / "cube_v2.json")
 
 
 def _progress_desc(p: int) -> str:

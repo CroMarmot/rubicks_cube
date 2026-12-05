@@ -58,7 +58,7 @@ v4 = _load_v4()
 
 # ---------- 常量 ----------
 BLACK = 6
-OUT_PATH = "v4.1.pre.json"
+OUT_PATH = str(Path(__file__).resolve().parent / "v4.1.pre.json")
 MAX_LEVEL = 4  # 资源保护; 正常应在 level 3 连通
 MAX_SEEN = 4_000_000  # 资源保护
 

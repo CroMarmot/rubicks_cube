@@ -58,7 +58,7 @@ from pre_common import (
 from utils import flatten, precompute_ops
 
 # ---------- 常量 ----------
-OUT_PATH = "v3.pre.json"
+OUT_PATH = str(Path(__file__).resolve().parent / "v3.pre.json")
 BLANK = 6
 
 

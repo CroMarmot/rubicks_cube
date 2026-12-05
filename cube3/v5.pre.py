@@ -53,7 +53,7 @@ from pre_common import (
 from utils import flatten, precompute_ops, top_corners, top_edges, top_positions
 
 # ---------- 常量 ----------
-OUT_PATH = "v5.pre.json"
+OUT_PATH = str(Path(__file__).resolve().parent / "v5.pre.json")
 BLACK = 6
 N_NODES = 24  # 4! 个顶角置换
 

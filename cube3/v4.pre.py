@@ -56,7 +56,7 @@ from utils import (
 )
 
 # ---------- 常量 ----------
-OUT_PATH = "v4.pre.json"
+OUT_PATH = str(Path(__file__).resolve().parent / "v4.pre.json")
 N_NODES = 1296  # 2^4 棱翻转 × 3^4 角 twist
 
 # 顶层 21 格 / 4 棱 / 4 角: 由 utils 的几何函数推导

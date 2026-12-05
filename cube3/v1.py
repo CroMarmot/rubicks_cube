@@ -5,6 +5,7 @@
 # uv run v1.py              # 默认存 cube_v1.webp (lossless, ~105 KB vs PNG 187 KB)
 # uv run v1.py --show       # GUI 弹窗 (需要图形界面)
 import argparse
+from pathlib import Path
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -25,7 +26,7 @@ from utils import (
 )
 
 # 写死的 demo 输出文件 (WebP lossless, 比 PNG 小 45%)
-OUT_FILE = "cube_v1.webp"
+OUT_FILE = str(Path(__file__).resolve().parent / "cube_v1.webp")
 
 # 十字布局对应顺序 [orig, F, B, L, R, U, D] + 标题
 _CROSS_ITEMS = [

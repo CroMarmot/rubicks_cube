@@ -7,6 +7,7 @@
 import argparse
 import json
 import time
+from pathlib import Path
 
 import matplotlib
 
@@ -43,9 +44,9 @@ PROGRESS_NAME: dict[int, str] = {
 }
 
 # 写死的 demo 输出文件
-OUT_FILE = "cube_v2.webp"
+OUT_FILE = str(Path(__file__).resolve().parent / "cube_v2.webp")
 # 写死的 JSON 输出 (最终 CUBE 数组, 未来 v3 可用作输入)
-OUT_JSON = "cube_v2.json"
+OUT_JSON = str(Path(__file__).resolve().parent / "cube_v2.json")
 
 
 def _progress_desc(p: int) -> str:

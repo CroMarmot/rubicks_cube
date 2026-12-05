@@ -33,10 +33,10 @@ from config import (
 from utils import OPS, apply_perm, arr_to_3d, precompute_ops, show_3ds, show_arr, valid
 
 # ---------- 常量 ----------
-DEFAULT_INPUT = "cube_v3.json"
-TABLE_FILE = "v4.pre.json"
-OUT_FILE = "cube_v4.webp"
-OUT_JSON = "cube_v4.json"
+DEFAULT_INPUT = str(Path(__file__).resolve().parent / "cube_v3.json")
+TABLE_FILE = str(Path(__file__).resolve().parent / "v4.pre.json")
+OUT_FILE = str(Path(__file__).resolve().parent / "cube_v4.webp")
+OUT_JSON = str(Path(__file__).resolve().parent / "cube_v4.json")
 
 SIDE_FACES = (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
 

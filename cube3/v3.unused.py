@@ -35,7 +35,7 @@ from utils import (
 )
 
 # 默认输入文件 (v2 底层解, progress=8)
-DEFAULT_INPUT = "cube_v2.json"
+DEFAULT_INPUT = str(Path(__file__).resolve().parent / "cube_v2.json")
 
 # 里程碑描述 (v3 独有, 第二层 9-28 数字过密, 只列关键节点)
 _PROGRESS_NAME: dict[int, str] = {
@@ -60,8 +60,8 @@ def _progress_desc(p: int) -> str:
 
 
 # 写死的输出文件
-OUT_FILE = "cube_v3.webp"
-OUT_JSON = "cube_v3.json"
+OUT_FILE = str(Path(__file__).resolve().parent / "cube_v3.webp")
+OUT_JSON = str(Path(__file__).resolve().parent / "cube_v3.json")
 
 
 # ---------- progress (扩展到底层 + 第二层, 0-28, CUBE 版) ----------

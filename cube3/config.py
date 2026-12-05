@@ -72,7 +72,7 @@ FACE_COORDS = [face_up, face_left, face_front, face_right, face_back, face_down]
 # 每个面的颜色方向向量 (决定 surface 在 x/y/z 哪个方向)
 FACE_DIR = [[1, 1, 0], [1, 0, 1], [0, 1, 1], [1, 0, 1], [0, 1, 1], [1, 1, 0]]
 
-# ---- 默认测试魔方 (随机打乱), 数据见 cube.json ----
+# ---- 默认测试魔方 (随机打乱), 数据见仓库根目录 cube3.json ----
 # 面顺序: [U, L, F, R, B, D]
-DEMO_CUBE_PATH = Path(__file__).with_name("cube.json")
+DEMO_CUBE_PATH = Path(__file__).resolve().parent.parent / "cube3.json"
 DEMO_CUBE: CUBE = json.loads(DEMO_CUBE_PATH.read_text(encoding="utf-8"))

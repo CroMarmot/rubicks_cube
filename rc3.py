@@ -1,4 +1,4 @@
-# rc.py — rubicscube 完整求解流水线
+# rc3.py — 3×3×3 完整求解流水线
 #
 # 把 v2.1 ~ v6 的求解逻辑串起来, 直接从初始打乱态一次性解到完成:
 #   v2.1  DFS  -> 底层 (progress 8)
@@ -15,8 +15,8 @@
 #   cube_rc.webp  从初始态到完成态的全部过程快照
 #
 # 运行:
-#   uv run rc.py
-#   uv run rc.py --show   # GUI 弹窗
+#   uv run rc3.py
+#   uv run rc3.py --show   # GUI 弹窗
 import argparse
 import importlib.util
 import json
@@ -27,13 +27,16 @@ from pathlib import Path
 
 import matplotlib
 
+ROOT = Path(__file__).resolve().parent
+PROJECT = ROOT / "cube3"
+sys.path.insert(0, str(PROJECT))
+
 from config import CUBE, DEMO_CUBE
 from utils import OPS, apply_perm, arr_to_3d, precompute_ops, show_3ds, show_arr, valid
 
 # ---------- 常量 ----------
-PROJECT = Path(__file__).resolve().parent
 PRE_TABLES = ("v3.pre.json", "v4.pre.json", "v5.pre.json", "v6.pre.json")
-OUT_FILE = "cube_rc.webp"
+OUT_FILE = str(PROJECT / "cube_rc.webp")
 
 
 # ---------- 加载 ----------
