@@ -187,7 +187,7 @@ def solve(
     )
 
     # 每次都写 JSON (v3 可直接作为输入)
-    final_cube = cube3d_to_arr(snapshots[-1])
+    final_cube = cube3d_to_arr(snapshots[-1], 3)
     json_path = OUT_JSON if cur_progress == 8 else f"cube_v2.{cur_progress}.json"
     # 自定义 JSON 格式: 外层 6 个面各占一行, 面内紧凑
     with open(json_path, "w", encoding="utf-8") as f:
@@ -205,7 +205,7 @@ def solve(
     for snap, t in zip(snapshots, titles):
         p = progress(snap)
         print(f"\n=== {t}  (progress={p} {_progress_desc(p)}) ===")
-        show_arr(cube3d_to_arr(snap))
+        show_arr(cube3d_to_arr(snap, 3))
 
     # 完成 (cur_progress==8) 才叫 cube_v2.webp, 否则带进度号
     final_path = OUT_FILE if cur_progress == 8 else f"cube_v2.{cur_progress}.webp"

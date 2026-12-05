@@ -50,7 +50,7 @@ from pre_common import (
     fixes_f2l,
     inverse_perm,
 )
-from utils import flatten, precompute_ops, top_corners, top_edges, top_positions
+from utils import OPS, flatten, precompute_ops, top_corners, top_edges, top_positions
 
 # ---------- 常量 ----------
 OUT_PATH = str(Path(__file__).resolve().parent / "v5.pre.json")
@@ -308,7 +308,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     t0 = time.perf_counter()
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
 
     states = build_corner_states()
     if len(states) != N_NODES:

@@ -52,6 +52,7 @@ from pre_common import (
     inverse_perm,
 )
 from utils import (
+    OPS,
     apply_perm,
     flatten,
     precompute_ops,
@@ -266,7 +267,7 @@ def verify_table(table: dict[str, str], states, g0, op_perms) -> None:
             if not seg:
                 raise RuntimeError(f"key {cur_key} 的逐跳 ops 为空但魔方未完成")
             for name in seg.split():
-                cube = apply_perm(cube, op_perms[name_to_idx[name]][1])
+                cube = apply_perm(cube, op_perms[name_to_idx[name]][1], 3)
             guard += 1
             if guard > 1000:
                 raise RuntimeError("逐跳查表次数异常")
@@ -293,7 +294,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     t0 = time.perf_counter()
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
 
     states = build_edge_states()
     if len(states) != N_NODES:

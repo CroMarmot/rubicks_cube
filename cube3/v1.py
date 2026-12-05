@@ -85,7 +85,7 @@ def solve(cube: CUBE, *, do_show: bool = False) -> None:
     # 终端 color_print 展开
     for snap, t in zip(snapshots, titles):
         print(f"\n=== {t} ===")
-        show_arr(cube3d_to_arr(snap))
+        show_arr(cube3d_to_arr(snap, 3))
 
     # WebP
     show_3d_cross(snapshots, save_path=OUT_FILE, do_show=do_show)

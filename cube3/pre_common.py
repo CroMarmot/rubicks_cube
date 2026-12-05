@@ -5,10 +5,12 @@
 
 import heapq
 from collections.abc import Callable, Hashable, Iterable
-from typing import Any
 
 from config import CUBE, FACE_BACK, FACE_FRONT, FACE_LEFT, FACE_RIGHT, FACE_UP
 from utils import OPS, OPS_FACE
+
+type Perm = tuple[int, ...]
+type Seq = tuple[int, ...]
 
 # ---------- 常量 ----------
 SIDE_FACES = (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
@@ -117,10 +119,10 @@ class TerminalUnionFind[T: Hashable]:
 
 
 # ---------- Dijkstra: 从 goal 沿反向边求最短操作串 ----------
-def dijkstra_to_goal[T: Hashable](
+def dijkstra_to_goal[T: Hashable, P](
     nodes: Iterable[T],
     goal: T,
-    gens: list[tuple[tuple[int, ...], Any]],
+    gens: list[tuple[Seq, P]],
     trans: list[dict[T, T]],
 ) -> tuple[dict[T, int], dict[T, tuple[T, int]]]:
     """dist[node] = 走到 goal 的最少步数; nxt[node] = (下一步, 生成元下标)."""
@@ -145,13 +147,13 @@ def dijkstra_to_goal[T: Hashable](
 
 
 # ---------- 建图 + 逐级加深 + 并查集连通 ----------
-def connect_with_union_find[T: Hashable](
+def connect_with_union_find[T: Hashable, P](
     nodes: Iterable[T],
     terminals: Iterable[T],
-    discover: Callable[[int, set], dict],
-    make_transition: Callable[[tuple[int, ...]], tuple[Any, dict[T, T]] | None],
+    discover: Callable[[int, set[Perm]], dict[Perm, Seq]],
+    make_transition: Callable[[Perm], tuple[P, dict[T, T]] | None],
     log: Callable[[int, int, int, int, TerminalUnionFind[T]], None],
-) -> tuple[list, list[dict[T, T]], int, TerminalUnionFind[T]]:
+) -> tuple[list[tuple[Seq, P]], list[dict[T, T]], int, TerminalUnionFind[T]]:
     """
     通用连接循环:
       - discover(depth, processed) 返回 perm -> seq
@@ -160,9 +162,9 @@ def connect_with_union_find[T: Hashable](
     """
     node_list = list(nodes)
     uf = TerminalUnionFind(node_list, terminals)
-    gens: list[tuple[tuple[int, ...], Any]] = []
+    gens: list[tuple[Seq, P]] = []
     trans: list[dict[T, T]] = []
-    processed: set[tuple[int, ...]] = set()
+    processed: set[Perm] = set()
     depth = 0
 
     while not uf.terminated:

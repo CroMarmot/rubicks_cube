@@ -126,7 +126,7 @@ Y_PERM = _build_y_perm()
 
 def _build_move_maps() -> list[dict[str, str]]:
     """y 轴旋转 k 次后, 每个转法对应的实际转法 (含 ' 方向变化)."""
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
     by_perm = {tuple(perm): name for name, perm in op_perms}
     maps = []
     for k in range(4):
@@ -322,7 +322,7 @@ def solve_steps(
                     usable = False
                     break
                 for op in seg:
-                    sim = apply_perm(sim, op_perms[name_to_idx[op]][1])
+                    sim = apply_perm(sim, op_perms[name_to_idx[op]][1], 3)
                     names.append(op)
                 if len(names) > 100:
                     raise RuntimeError(f"{name} 逐跳查表次数异常")
@@ -350,7 +350,7 @@ def solve_steps(
         )
 
         for op in names:
-            cube = apply_perm(cube, op_perms[name_to_idx[op]][1])
+            cube = apply_perm(cube, op_perms[name_to_idx[op]][1], 3)
             names_all.append(op)
             states.append(cube)
 
@@ -368,7 +368,7 @@ def solve(cube, tables: dict, do_show: bool = False) -> None:
     if not do_show:
         matplotlib.use("Agg")
 
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
     name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
     t0 = time.perf_counter()
     print(f"[v3] 输入 progress={progress(cube)}")

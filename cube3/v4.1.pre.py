@@ -155,7 +155,7 @@ def main() -> None:
         print(f"[timing] {label} = {now - last:.2f}s")
         last = now
 
-    op_perms = v4.precompute_ops(3)
+    op_perms = v4.precompute_ops(3, v4.OPS)
     getters = {m: operator.itemgetter(*op_perms[m][1]) for m in v4.SEARCH_MOVES}
     inverse_move = _build_inverse_moves(op_perms)
 

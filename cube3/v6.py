@@ -90,7 +90,7 @@ def solve(
         matplotlib.use("Agg")
 
     n = len(cube[0])
-    op_perms = precompute_ops(n)
+    op_perms = precompute_ops(n, OPS)
     name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
 
     snapshots: list[CUBE] = [cube]
@@ -111,7 +111,7 @@ def solve(
         if not names:
             raise RuntimeError(f"魔方未完成但表中 ops 为空: {key}")
         for name in names:
-            cur = apply_perm(cur, op_perms[name_to_idx[name]][1])
+            cur = apply_perm(cur, op_perms[name_to_idx[name]][1], n)
             all_names.append(name)
             snapshots.append(cur)
             titles.append(f"#{len(all_names)}  {name}")

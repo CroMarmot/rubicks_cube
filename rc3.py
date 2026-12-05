@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT / "cube3"
 sys.path.insert(0, str(PROJECT))
 
+from common.cli import CUBE_HELP_EPILOG
 from config import CUBE, DEMO_CUBE
 from utils import OPS, apply_perm, arr_to_3d, precompute_ops, show_3ds, show_arr, valid
 
@@ -91,7 +92,7 @@ def solve(do_show: bool = False) -> None:
     table5 = load_table("v5.pre.json")
     table6 = load_table("v6.pre.json")
 
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
     name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
 
     cur = DEMO_CUBE
@@ -105,7 +106,7 @@ def solve(do_show: bool = False) -> None:
     def apply_names(names: list[str], stage: str) -> None:
         nonlocal cur
         for name in names:
-            cur = apply_perm(cur, op_perms[name_to_idx[name]][1])
+            cur = apply_perm(cur, op_perms[name_to_idx[name]][1], 3)
             all_ops.append(name)
             snapshots.append(cur)
             titles.append(f"#{len(all_ops)}  {name}  [{stage}]")
@@ -188,7 +189,11 @@ def solve(do_show: bool = False) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rubik cube 完整求解流水线 (v2.1 → v6)")
+    parser = argparse.ArgumentParser(
+        description="3×3×3 完整求解流水线 (v2.1 → v6)",
+        epilog=CUBE_HELP_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
     args = parser.parse_args()
     solve(do_show=args.show)

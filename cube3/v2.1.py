@@ -131,7 +131,7 @@ def dfs(
         return False
     for idx in range(len(OPS)):
         name, perm = op_perms[idx]
-        new_state = apply_perm(state_path[-1], perm)
+        new_state = apply_perm(state_path[-1], perm, 3)
         state_path.append(new_state)
         op_path.append(name)
         if dfs(state_path, op_path, remain - 1, stop, op_perms):
@@ -174,7 +174,7 @@ def solve(
     n = len(cube[0])
     print(f"[v2.1] 预计算 sticker 置换表 (n={n}) ...", flush=True)
     t_pre0 = time.perf_counter()
-    op_perms = precompute_ops(n)
+    op_perms = precompute_ops(n, OPS)
     t_pre = time.perf_counter() - t_pre0
     print(f"[v2.1] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
 

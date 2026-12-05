@@ -55,7 +55,7 @@ from pre_common import (
     enumerate_halves,
     inverse_perm,
 )
-from utils import flatten, precompute_ops
+from utils import OPS, flatten, precompute_ops
 
 # ---------- 常量 ----------
 OUT_PATH = str(Path(__file__).resolve().parent / "v3.pre.json")
@@ -279,7 +279,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     t0 = time.perf_counter()
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
     home = home_colors(flatten(build_solved_cube()))
     result: dict[str, dict] = {}
 

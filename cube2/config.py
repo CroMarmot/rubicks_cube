@@ -1,0 +1,24 @@
+# 2×2×2 配置: 固定角 + 初始态
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from common.colors import FACE_DOWN, FACE_FRONT, FACE_LEFT
+
+N = 2
+# 固定角: 左-前-底 (LFB = Left-Front-Bottom, 代码面序中为 LFD)
+# 固定它之后, 只允许转动不含该角的三个面: U / R / B
+FIXED_CORNER = "LFD"
+
+DEMO_CUBE_PATH = Path(__file__).resolve().parent.parent / "cube2.json"
+DEMO_CUBE = json.loads(DEMO_CUBE_PATH.read_text(encoding="utf-8"))
+
+# 固定角 LFD 的 3 个 sticker: L[1][1], F[1][0], D[0][0]
+LFD_STICKERS = ((FACE_LEFT, 1, 1), (FACE_FRONT, 1, 0), (FACE_DOWN, 0, 0))
+# 对应的一维扁平下标, 顺序与 LFD_STICKERS 一致
+LFD_FLAT = tuple(f * N * N + i * N + j for f, i, j in LFD_STICKERS)
+# 初始态下固定角的 3 个颜色 (求解全程不变)
+LFD_COLORS = tuple(DEMO_CUBE[f][i][j] for f, i, j in LFD_STICKERS)

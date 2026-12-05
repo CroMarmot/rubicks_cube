@@ -308,9 +308,9 @@ def build_state_graph(g0k: tuple[int, ...], gen_perms) -> set[tuple[int, ...]]:
     while head < len(queue):
         fk = queue[head]
         head += 1
-        state = unflatten(list(fk))
+        state = unflatten(list(fk), 3)
         for perm in gen_perms:
-            nk = tuple(flatten(apply_perm(state, perm)))
+            nk = tuple(flatten(apply_perm(state, perm, 3)))
             if nk not in seen:
                 seen.add(nk)
                 queue.append(nk)
@@ -321,19 +321,19 @@ def verify_table(table: dict[str, str], states: set, op_perms) -> None:
     """校验: 逐跳查表, 同一 mask 的所有状态都能走到顶面全黄."""
     groups: dict[str, list] = defaultdict(list)
     for fk in states:
-        groups[top_mask(unflatten(list(fk)))].append(fk)
+        groups[top_mask(unflatten(list(fk), 3))].append(fk)
     missing = set(groups) - set(table)
     if missing:
         raise RuntimeError(f"有 {len(missing)} 个 mask 不在表中")
     name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
     for key, fks in groups.items():
         for fk in fks:
-            cube = unflatten(list(fk))
+            cube = unflatten(list(fk), 3)
             cur_key = key
             guard = 0
             while table[cur_key]:
                 for name in table[cur_key].split():
-                    cube = apply_perm(cube, op_perms[name_to_idx[name]][1])
+                    cube = apply_perm(cube, op_perms[name_to_idx[name]][1], 3)
                 cur_key = top_mask(cube)
                 guard += 1
                 if guard > 1000:
@@ -369,7 +369,7 @@ def main() -> None:
         print(f"[timing] {label} = {now - last:.2f}s")
         last = now
 
-    op_perms = precompute_ops(3)
+    op_perms = precompute_ops(3, OPS)
 
     masks = build_masks()
     if len(masks) != N_NODES:
