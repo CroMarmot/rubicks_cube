@@ -34,14 +34,39 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.colors import FACE_COORDS
+from common.colors import (
+    FACE_BACK,
+    FACE_COORDS,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
+)
 from common.cube import precompute_ops
 from cube2.colors import face_colors
-from cube2.config import CORNER_POS, FIXED_FLAT, N_FLAT, TOP_CORNERS, TOP_UP, N
+from cube2.config import N_FLAT, N, _idx
 from cube2.moves import OPS
 
 type Perm = tuple[int, ...]
 type State = tuple[int, ...]
+
+# ---------- 顶层几何 (v4 自带) ----------
+TOP_CORNERS = (
+    (_idx(FACE_UP, 0, 0), _idx(FACE_BACK, 0, 1), _idx(FACE_LEFT, 0, 0)),
+    (_idx(FACE_UP, 0, 1), _idx(FACE_BACK, 0, 0), _idx(FACE_RIGHT, 0, 1)),
+    (_idx(FACE_UP, 1, 1), _idx(FACE_FRONT, 0, 1), _idx(FACE_RIGHT, 0, 0)),
+    (_idx(FACE_UP, 1, 0), _idx(FACE_FRONT, 0, 0), _idx(FACE_LEFT, 0, 1)),
+)
+TOP_UP = tuple(tri[0] for tri in TOP_CORNERS)
+FIXED_FLAT = tuple(
+    i for i in range(N_FLAT) if i not in frozenset(p for tri in TOP_CORNERS for p in tri)
+)
+CORNER_POS = tuple(p for tri in TOP_CORNERS for p in tri)
+
+# 阶段视图: 不变的 / 要变的 / 忽略的
+LOCKED = FIXED_FLAT
+KEY_ORDER = CORNER_POS
+IGNORE: tuple[int, ...] = ()
 
 # ---------- 常量 ----------
 OUT_PATH = Path(__file__).with_name("v4.pre.json")
@@ -50,7 +75,7 @@ OP_NAMES = tuple(name for name, _ in OPS)
 OPS_FACE = tuple(i // 3 for i in range(len(OPS)))
 IDENTITY = tuple(range(N_FLAT))
 U_SET = frozenset(TOP_UP)
-CORNER_INDEX = {pos: i for i, pos in enumerate(CORNER_POS)}
+CORNER_INDEX = {pos: i for i, pos in enumerate(KEY_ORDER)}
 
 
 # ===========================================================================
@@ -80,11 +105,11 @@ def inverse_perm(p: Perm) -> Perm:
 
 
 def fixes_fixed(perm: Perm) -> bool:
-    return all(perm[i] == i for i in FIXED_FLAT)
+    return all(perm[i] == i for i in LOCKED)
 
 
 def fixed_signature(perm: Perm) -> tuple[int, ...]:
-    return tuple(perm[i] for i in FIXED_FLAT)
+    return tuple(perm[i] for i in LOCKED)
 
 
 def enumerate_halves(op_perms, depth: int) -> list[tuple[tuple[int, ...], Perm]]:
@@ -133,7 +158,7 @@ def build_corner_states() -> dict[State, tuple[int, ...]]:
     """
     构造 24 个顶角置换态 (U 色 sticker 都在 U 面).
 
-    状态 = 12 个顶层 sticker 的颜色, 顺序与 CORNER_POS 一致.
+    状态 = 12 个顶层 sticker 的颜色, 顺序与 KEY_ORDER 一致.
     对每个「块 -> 位置」分配, 根据两边角框的手性决定两个侧面颜色是否交换.
     """
     signs = []
@@ -163,12 +188,12 @@ def state_key(state: State) -> str:
 
 
 def corner_key(flat: bytes) -> str:
-    """运行时 key: 先用定色结果把实际颜色归一化成面序, 再按 CORNER_POS 取 12 格."""
+    """运行时 key: 先用定色结果把实际颜色归一化成面序, 再按 KEY_ORDER 取 12 格."""
     colors = face_colors(flat)
     if any(c is None for c in colors):
         raise ValueError("底层未完成, 无法确定全部颜色")
     color_to_face = {c: f for f, c in enumerate(colors) if c is not None}
-    return "".join(str(color_to_face[flat[pos]]) for pos in CORNER_POS)
+    return "".join(str(color_to_face[flat[pos]]) for pos in KEY_ORDER)
 
 
 def is_solved(flat: bytes) -> bool:
@@ -212,7 +237,7 @@ def discover_fresh_generators(
     for seq_s, perm_s in halves:
         inv_s = inverse_perm(perm_s)
         requirement = (
-            tuple(inv_s[i] for i in FIXED_FLAT),
+            tuple(inv_s[i] for i in LOCKED),
             frozenset(inv_s[u] for u in U_SET),
         )
         for seq_t, perm_t in buckets.get(requirement, ()):
@@ -363,10 +388,10 @@ def build_corner_graph(states, op_perms, terminals):
         return discover_fresh_generators(op_perms, depth, processed)
 
     def make_transition(perm: Perm):
-        if any(perm[pos] not in CORNER_INDEX for pos in CORNER_POS):
+        if any(perm[pos] not in CORNER_INDEX for pos in KEY_ORDER):
             raise RuntimeError("生成元把角 sticker 映射到了非角位置")
-        t = tuple(CORNER_INDEX[perm[pos]] for pos in CORNER_POS)
-        mp = {st: tuple(st[t[i]] for i in range(len(CORNER_POS))) for st in states}
+        t = tuple(CORNER_INDEX[perm[pos]] for pos in KEY_ORDER)
+        mp = {st: tuple(st[t[i]] for i in range(len(KEY_ORDER))) for st in states}
         if len(set(mp.values())) != len(states):
             raise RuntimeError("生成元在顶角态上不是双射")
         return t, mp
@@ -393,7 +418,7 @@ def verify_table(table: dict[str, str], states, g0: State, op_perms) -> None:
     g0_key = state_key(g0)
     for st in states:
         flat = bytearray(solved)
-        for i, pos in enumerate(CORNER_POS):
+        for i, pos in enumerate(KEY_ORDER):
             flat[pos] = st[i]
         cur = bytes(flat)
         guard = 0

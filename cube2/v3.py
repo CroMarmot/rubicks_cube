@@ -25,13 +25,28 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.colors import CUBE, FACE_UP
+from common.colors import (
+    CUBE,
+    FACE_BACK,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
+)
 from common.cube import Perm, flatten, precompute_ops, unflatten
 from common.render import arr_to_3d, show_3ds, show_arr, valid
 from cube2.colors import face_colors
-from cube2.config import TOP_POS, TOP_UP, N
+from cube2.config import N, _idx
 from cube2.moves import OPS
 from cube2.v2 import progress as bottom_progress
+
+# 顶层几何 (v3 自带)
+TOP_UP = tuple(_idx(FACE_UP, row, col) for row in range(N) for col in range(N))
+TOP_POS = TOP_UP + tuple(
+    _idx(face, 0, col)
+    for face in (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
+    for col in range(N)
+)
 
 DEFAULT_INPUT = Path(__file__).with_name("cube_v2.json")
 TABLE_FILE = Path(__file__).with_name("v3.pre.json")

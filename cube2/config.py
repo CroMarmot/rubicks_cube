@@ -7,12 +7,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.colors import (
-    FACE_BACK,
     FACE_DOWN,
     FACE_FRONT,
     FACE_LEFT,
-    FACE_RIGHT,
-    FACE_UP,
 )
 
 N = 2
@@ -35,23 +32,3 @@ N_FLAT = 6 * N * N
 
 def _idx(face: int, row: int, col: int) -> int:
     return face * N * N + row * N + col
-
-
-# 顶层 12 格: U 面 4 格 + 侧面 row0 各 2 格 (位序固定, 作为 mask key)
-TOP_POS = tuple(range(FACE_UP * N * N, FACE_UP * N * N + N * N)) + tuple(
-    _idx(face, 0, col)
-    for face in (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
-    for col in range(N)
-)
-# 底层 12 格: 顶层之外的补集, 生成元必须逐格不动
-FIXED_FLAT = tuple(i for i in range(N_FLAT) if i not in frozenset(TOP_POS))
-# 顶层 4 角 (U sticker, 侧面 sticker 1, 侧面 sticker 2), 顺序 UBL/UBR/UFR/ULF
-TOP_CORNERS = (
-    (_idx(FACE_UP, 0, 0), _idx(FACE_BACK, 0, 1), _idx(FACE_LEFT, 0, 0)),
-    (_idx(FACE_UP, 0, 1), _idx(FACE_BACK, 0, 0), _idx(FACE_RIGHT, 0, 1)),
-    (_idx(FACE_UP, 1, 1), _idx(FACE_FRONT, 0, 1), _idx(FACE_RIGHT, 0, 0)),
-    (_idx(FACE_UP, 1, 0), _idx(FACE_FRONT, 0, 0), _idx(FACE_LEFT, 0, 1)),
-)
-TOP_UP = tuple(tri[0] for tri in TOP_CORNERS)  # U 面 4 格
-# 顶层 12 格按 4 个顶角的 3 sticker 展开 (v4 的置换 key 顺序)
-CORNER_POS = tuple(p for tri in TOP_CORNERS for p in tri)

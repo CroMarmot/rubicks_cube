@@ -33,14 +33,40 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.colors import FACE_UP
+from common.colors import (
+    FACE_BACK,
+    FACE_FRONT,
+    FACE_LEFT,
+    FACE_RIGHT,
+    FACE_UP,
+)
 from common.cube import precompute_ops
 from cube2.colors import face_colors
-from cube2.config import FIXED_FLAT, N_FLAT, TOP_CORNERS, TOP_POS, TOP_UP, N
+from cube2.config import N_FLAT, N, _idx
 from cube2.moves import OPS
 
 type Perm = tuple[int, ...]
 type Seq = tuple[int, ...]
+
+# ---------- 顶层几何 (v3 自带) ----------
+TOP_UP = tuple(_idx(FACE_UP, row, col) for row in range(N) for col in range(N))
+TOP_POS = TOP_UP + tuple(
+    _idx(face, 0, col)
+    for face in (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
+    for col in range(N)
+)
+FIXED_FLAT = tuple(i for i in range(N_FLAT) if i not in frozenset(TOP_POS))
+TOP_CORNERS = (
+    (_idx(FACE_UP, 0, 0), _idx(FACE_BACK, 0, 1), _idx(FACE_LEFT, 0, 0)),
+    (_idx(FACE_UP, 0, 1), _idx(FACE_BACK, 0, 0), _idx(FACE_RIGHT, 0, 1)),
+    (_idx(FACE_UP, 1, 1), _idx(FACE_FRONT, 0, 1), _idx(FACE_RIGHT, 0, 0)),
+    (_idx(FACE_UP, 1, 0), _idx(FACE_FRONT, 0, 0), _idx(FACE_LEFT, 0, 1)),
+)
+
+# 阶段视图: 不变的 / 要变的 / 忽略的
+LOCKED = FIXED_FLAT
+KEY_ORDER = TOP_POS
+IGNORE: tuple[int, ...] = ()
 
 # ---------- 常量 ----------
 OUT_PATH = Path(__file__).with_name("v3.pre.json")
@@ -77,18 +103,18 @@ def inverse_perm(p: Perm) -> Perm:
 
 
 def fixes_fixed(perm: Perm) -> bool:
-    return all(perm[i] == i for i in FIXED_FLAT)
+    return all(perm[i] == i for i in LOCKED)
 
 
 def fixed_signature(perm: Perm) -> tuple[int, ...]:
     """perm 在 fixed 12 格上的取值, 用于 MITM 拼接匹配."""
-    return tuple(perm[i] for i in FIXED_FLAT)
+    return tuple(perm[i] for i in LOCKED)
 
 
 def _fixed_requirement(perm: Perm) -> tuple[int, ...]:
     """前置半边 perm 需要的后半边逆签名."""
     inv = inverse_perm(perm)
-    return tuple(inv[i] for i in FIXED_FLAT)
+    return tuple(inv[i] for i in LOCKED)
 
 
 def _apply_indicator(ind: tuple[int, ...], perm: Perm) -> tuple[int, ...]:
@@ -120,16 +146,16 @@ def enumerate_halves(op_perms, depth: int) -> list[tuple[Seq, Perm]]:
 
 
 def _indicator_to_mask(ind: tuple[int, ...]) -> int:
-    """把 24 格 U 色指示压成 12 位 mask (bit i 对应 TOP_POS[i])."""
+    """把 24 格 U 色指示压成 12 位 mask (bit i 对应 KEY_ORDER[i])."""
     mask = 0
-    for i, pos in enumerate(TOP_POS):
+    for i, pos in enumerate(KEY_ORDER):
         if ind[pos]:
             mask |= 1 << i
     return mask
 
 
 def mask_to_key(mask: int) -> str:
-    return "".join("1" if (mask >> i) & 1 else "0" for i in range(len(TOP_POS)))
+    return "".join("1" if (mask >> i) & 1 else "0" for i in range(len(KEY_ORDER)))
 
 
 def build_masks() -> dict[int, tuple[int, ...]]:
@@ -172,7 +198,7 @@ def top_mask(flat: bytes) -> str:
     up = face_colors(flat)[FACE_UP]
     if up is None:
         raise ValueError("底层未完成, 无法确定 U 色")
-    return "".join("1" if flat[pos] == up else "0" for pos in TOP_POS)
+    return "".join("1" if flat[pos] == up else "0" for pos in KEY_ORDER)
 
 
 def is_top_done(flat: bytes) -> bool:
