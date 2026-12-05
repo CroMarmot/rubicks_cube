@@ -4,7 +4,7 @@
 #   在 v5 顶角归位的基础上, 把 4 条顶棱归位, 完成整条魔方.
 #
 # 原理:
-#   v6.pre.py 搜索「保持 F2L + 顶角已解 + 顶面全黄」的生成元,
+#   v6_pre.py 搜索「保持 F2L + 顶角已解 + 顶面全黄」的生成元,
 #   在 24 个顶棱置换态上做 Dijkstra, 把「顶层 21 格颜色 -> 下一步操作」
 #   写入 v6.pre.json. 本文件只做三件事:
 #     1. 计算 21 格 key (颜色按 6 个中心块归一化, 不再有 black)
@@ -49,7 +49,7 @@ TOP_POS = top_positions()
 
 def top_key(cube: CUBE) -> str:
     """
-    与 v6.pre.py 一致的 21 位 key.
+    与 v6_pre.py 一致的 21 位 key.
 
     颜色不硬编码, 先按 6 个中心块建立「颜色 -> 面索引」映射;
     不再涂黑任何位置.
@@ -71,7 +71,7 @@ def is_solved(cube: CUBE) -> bool:
 def load_table(path: str) -> dict[str, str]:
     p = Path(path)
     if not p.exists():
-        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 v6.pre.py")
+        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 v6_pre.py")
     return json.loads(p.read_text(encoding="utf-8"))
 
 

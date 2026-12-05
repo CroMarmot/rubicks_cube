@@ -1,7 +1,7 @@
 # rc3.py — 3×3×3 完整求解流水线
 #
-# 把 v2.1 ~ v6 的求解逻辑串起来, 直接从初始打乱态一次性解到完成:
-#   v2.1  DFS  -> 底层 (progress 8)
+# 把 v2_1 ~ v6 的求解逻辑串起来, 直接从初始打乱态一次性解到完成:
+#   v2_1  DFS  -> 底层 (progress 8)
 #   v3    查表 -> 第二层 (progress 28)
 #   v4    查表 -> 顶面全黄 (progress >= 36)
 #   v5    查表 -> 顶角归位
@@ -9,7 +9,7 @@
 #
 # 不含任何 pre 预计算逻辑, 但运行前会检查:
 #   v3.pre.json / v4.pre.json / v5.pre.json / v6.pre.json
-# 缺失时会自动运行对应的 v*.pre.py 生成; 生成失败才报错.
+# 缺失时会自动运行对应的 v*_pre.py 生成; 生成失败才报错.
 #
 # 输出:
 #   cube_rc.webp  从初始态到完成态的全部过程快照
@@ -42,7 +42,7 @@ OUT_FILE = str(PROJECT / "cube_rc.webp")
 
 # ---------- 加载 ----------
 def _load_module(filename: str, name: str):
-    """按文件路径加载带点号的模块名 (如 v2.1.py)."""
+    """按文件路径加载带点号的模块名 (如 v2_1.py)."""
     path = PROJECT / filename
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -53,11 +53,11 @@ def _load_module(filename: str, name: str):
 
 
 def check_pre_tables() -> None:
-    """检查预计算表; 缺失时先尝试运行对应的 v*.pre.py."""
+    """检查预计算表; 缺失时先尝试运行对应的 v*_pre.py."""
     for name in PRE_TABLES:
         if (PROJECT / name).exists():
             continue
-        script = name.replace(".json", ".py")
+        script = name.replace(".pre.json", "_pre.py")
         if not (PROJECT / script).exists():
             raise FileNotFoundError(f"缺少 {name}, 且找不到生成脚本 {script}")
         print(f"[rc] 缺少 {name}, 自动运行 {script} ...")
@@ -80,7 +80,7 @@ def solve(do_show: bool = False) -> None:
         matplotlib.use("Agg")
 
     sys.path.insert(0, str(PROJECT))
-    m21 = _load_module("v2.1.py", "rc_v21")
+    m21 = _load_module("v2_1.py", "rc_v21")
     m3 = _load_module("v3.py", "rc_v3")
     import v4 as m4
     import v5 as m5
@@ -114,16 +114,16 @@ def solve(do_show: bool = False) -> None:
     t0 = time.perf_counter()
     print(f"[rc] 初始态 progress={m4.progress(cur)}")
 
-    # ---- v2.1: 底层 ----
+    # ---- v2_1: 底层 ----
     n0 = len(all_ops)
     for dst in range(1, 9):
         if m21.progress(cur) >= dst:
             continue
         _states, ops = m21.solve_steps(cur, dst, op_perms)
-        apply_names(ops, "v2.1")
-        print(f"  [v2.1] progress → {dst}: {len(ops)} 步")
-    stage_steps.append(("v2.1 底层", len(all_ops) - n0))
-    print(f"[v2.1] 底层完成, {len(all_ops) - n0} 步, progress={m21.progress(cur)}")
+        apply_names(ops, "v2_1")
+        print(f"  [v2_1] progress → {dst}: {len(ops)} 步")
+    stage_steps.append(("v2_1 底层", len(all_ops) - n0))
+    print(f"[v2_1] 底层完成, {len(all_ops) - n0} 步, progress={m21.progress(cur)}")
 
     # ---- v3: 第二层 (查表) ----
     n0 = len(all_ops)
@@ -190,7 +190,7 @@ def solve(do_show: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="3×3×3 完整求解流水线 (v2.1 → v6)",
+        description="3×3×3 完整求解流水线 (v2_1 → v6)",
         epilog=CUBE_HELP_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

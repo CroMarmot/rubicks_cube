@@ -1,6 +1,6 @@
 # pre_common.py
 #
-# v3.pre.py / v4.pre.py / v5.pre.py / v6.pre.py 中函数体完全一致的部分.
+# v3_pre.py / v4_pre.py / v5_pre.py / v6_pre.py 中函数体完全一致的部分.
 # 有差异的 UnionFind / Dijkstra / 表生成 / 生成元发现仍保留在各脚本中.
 
 import heapq

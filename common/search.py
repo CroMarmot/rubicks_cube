@@ -429,6 +429,7 @@ def search(problem: Problem) -> SearchResult:
         half_depth=depth,
         entries=len(table),
         max_cost=max_cost,
+        # 仅表示不在 goal 的连通类内；例如 cube2 v3 的另外两个 twist 类。
         unreachable=tuple(sorted(k for k, d in dist.items() if d == INF)),
         elapsed_s=elapsed,
         trace=tuple(trace),

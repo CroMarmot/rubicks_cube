@@ -1,4 +1,4 @@
-# v3.pre.py
+# v3_pre.py
 #
 # 预计算第二层 (F2L 中层 4 棱) 的查表数据.
 #
@@ -28,7 +28,7 @@
 #      颜色 0..5, 未跟踪的位置为 6.
 #
 # 运行:
-#   uv run v3.pre.py --verify
+#   uv run v3_pre.py --verify
 import argparse
 import json
 import time
@@ -270,9 +270,7 @@ def export(result: dict, out_path: str) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="预计算 v3 第二层查表")
-    parser.add_argument(
-        "--verify", action="store_true", help="逐跳校验全部表项 (默认关闭)"
-    )
+    parser.add_argument("--verify", action="store_true", help="逐跳校验全部表项 (默认关闭)")
     return parser.parse_args()
 
 

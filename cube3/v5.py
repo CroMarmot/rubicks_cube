@@ -5,7 +5,7 @@
 #   顶棱还原不要求 (留给未来的 v6).
 #
 # 原理:
-#   v5.pre.py 搜索保持 F2L + 顶面全黄的生成元, 在 24 个顶角置换态上
+#   v5_pre.py 搜索保持 F2L + 顶面全黄的生成元, 在 24 个顶角置换态上
 #   做 Dijkstra, 把「顶层 21 格颜色 (顶棱侧面涂黑) -> 下一步操作」写入 v5.pre.json.
 #   本文件只做三件事:
 #     1. 计算 21 格 key: 顶棱侧面 = 6, 其余用「颜色 -> 面索引」归一化
@@ -53,7 +53,7 @@ BLACK = 6
 
 def corner_key(cube: CUBE) -> str:
     """
-    与 v5.pre.py 一致的 21 位 key.
+    与 v5_pre.py 一致的 21 位 key.
 
     颜色不硬编码, 先按 6 个中心块建立「颜色 -> 面索引」映射;
     顶棱侧面 sticker 涂黑为 6, 其余位置写归一化后的面索引.
@@ -78,7 +78,7 @@ def corners_solved(cube: CUBE) -> bool:
 def load_table(path: str) -> dict[str, str]:
     p = Path(path)
     if not p.exists():
-        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 v5.pre.py")
+        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 v5_pre.py")
     return json.loads(p.read_text(encoding="utf-8"))
 
 

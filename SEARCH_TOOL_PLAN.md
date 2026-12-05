@@ -7,7 +7,7 @@
 - `search`：搜索问题 → 内存表。
 - `run`：内存表 + flat 状态 → 过程状态。
 
-不负责文件读写、JSON、CLI、渲染、阶段编排。现有 `v*.pre.py` / `v*.py` 保留自己的 I/O，只把核心计算委托给工具。
+不负责文件读写、JSON、CLI、渲染、阶段编排。现有 `v*_pre.py` / `v*.py` 保留自己的 I/O，只把核心计算委托给工具。
 
 工具没有「多表」参数。一个阶段有几个状态，就构造几个 `StageSpec`，调用几次 `search` / `run`。
 
@@ -155,8 +155,8 @@ class StageHooks(Protocol):
 | 现有代码 | 抽离后 |
 |---|---|
 | `config` 的 `n` / `solved` / `OPS` + `precompute_ops` | `PuzzleSpec` |
-| 各 `v*.pre.py` 的节点、终端、目标、约束、搜索操作 | `StageSpec` |
-| 各 `v*.pre.py` 的 key / transition / representative；各 `v*.py` 的 goal / progress | `StageHooks` |
+| 各 `v*_pre.py` 的节点、终端、目标、约束、搜索操作 | `StageSpec` |
+| 各 `v*_pre.py` 的 key / transition / representative；各 `v*.py` 的 goal / progress | `StageHooks` |
 | 现有 `v*.pre.json` 的 `map` | `TableSpec.map` |
 | 现有 app 的快照、操作序列、进度 | `RunResult` |
 

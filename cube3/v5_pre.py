@@ -1,4 +1,4 @@
-# v5.pre.py
+# v5_pre.py
 #
 # 预计算「顶角归位」查表 (无任何硬编码公式).
 #
@@ -26,7 +26,7 @@
 #       G0 这个终端实际上代表了所有顶棱排列下的目标态.
 #
 # 运行:
-#   uv run v5.pre.py --verify
+#   uv run v5_pre.py --verify
 import argparse
 import itertools
 import json
@@ -299,9 +299,7 @@ def export(table: dict[str, str], out_path: str) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="预计算 v5 顶角归位查表")
-    parser.add_argument(
-        "--verify", action="store_true", help="逐跳校验全部顶角态 (默认关闭)"
-    )
+    parser.add_argument("--verify", action="store_true", help="逐跳校验全部顶角态 (默认关闭)")
     return parser.parse_args()
 
 

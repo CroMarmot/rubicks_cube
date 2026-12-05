@@ -1,6 +1,6 @@
-# v4.1.pre.py
+# v4_1_pre.py
 #
-# 实验版：用「完整 black 魔方 + 多起点 BFS」代替 v4.pre.py 的
+# 实验版：用「完整 black 魔方 + 多起点 BFS」代替 v4_pre.py 的
 # 「F2L 签名 MITM + 逐级加深」。
 #
 # 目标与 v4 相同：
@@ -16,15 +16,15 @@
 #      - 同一个 state 被不同 source 到达时, 两段路径拼成一条连接词;
 #      - 连接词属于 F2L 稳定子群, 作为生成元加入并查集.
 #   4. 终止: 1296 个节点都连到某个终端.
-#   5. Dijkstra: 从 G0 求最短路, 生成 v4.1.pre.json.
+#   5. Dijkstra: 从 G0 求最短路, 生成 v4_1.pre.json.
 #
 # 注意:
-#   - 这是实验脚本, 输出到 v4.1.pre.json, 不覆盖 v4.pre.json;
+#   - 这是实验脚本, 输出到 v4_1.pre.json, 不覆盖 v4.pre.json;
 #   - BFS 是完整 54 格匹配, 不做 F2L 签名匹配;
 #   - 资源保护: MAX_LEVEL / MAX_SEEN, 避免 level 4 爆内存.
 #
 # 运行:
-#   uv run v4.1.pre.py --verify
+#   uv run v4_1_pre.py --verify
 import argparse
 import importlib.util
 import json
@@ -45,10 +45,10 @@ from utils import OPS_FACE
 
 
 def _load_v4():
-    path = Path(__file__).with_name("v4.pre.py")
+    path = Path(__file__).with_name("v4_pre.py")
     spec = importlib.util.spec_from_file_location("v4pre", path)
     if spec is None or spec.loader is None:
-        raise RuntimeError("无法加载 v4.pre.py")
+        raise RuntimeError("无法加载 v4_pre.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -58,7 +58,7 @@ v4 = _load_v4()
 
 # ---------- 常量 ----------
 BLACK = 6
-OUT_PATH = str(Path(__file__).resolve().parent / "v4.1.pre.json")
+OUT_PATH = str(Path(__file__).resolve().parent / "v4_1.pre.json")
 MAX_LEVEL = 4  # 资源保护; 正常应在 level 3 连通
 MAX_SEEN = 4_000_000  # 资源保护
 
@@ -137,7 +137,7 @@ def _allowed(prev_move: int, move: int) -> bool:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="v4.1 实验: 完整 black 匹配 + 多起点 BFS")
+    parser = argparse.ArgumentParser(description="v4_1 实验: 完整 black 匹配 + 多起点 BFS")
     parser.add_argument(
         "--verify", action="store_true", help="校验 20736 个 F2L 合法状态 (默认关闭)"
     )

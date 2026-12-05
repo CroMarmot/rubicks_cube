@@ -1,16 +1,17 @@
-# v3.1.pre.py
+# v3_pre.py
 #
 # 基于 common/search.py 的 v3 顶面预计算.
-# 输入 / 输出文件仍是 cube2/v3.pre.json (不加 .1).
+# 输出文件为 cube2/v3.pre.json.
 #
-# 与 v3.pre.py 的语义一致:
+# 语义:
 #   81 个顶层朝向态, G0 + 2 个拧角错误态, fixed 底层 12 格.
-# 区别只是搜索、建表、校验委托给通用工具.
+#   搜索、建表、校验委托给通用工具.
 #
 # 运行:
-#   uv run cube2/v3.1.pre.py --verify
+#   uv run cube2/v3_pre.py --verify
 import argparse
 import json
+import logging
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,8 @@ from common.search import Move, Problem, State, search, verify
 from cube2.colors import face_colors
 from cube2.config import N_FLAT, N, _idx
 from cube2.moves import OPS
+
+logger = logging.getLogger(__name__)
 
 # ---------- 顶层几何 (v3 自带) ----------
 # 顶面 + LFRB 的顶层一圈
@@ -101,9 +104,18 @@ def top_mask(flat: bytes) -> str:
 
     Returns:
         长度 12 的 "0"/"1" 字符串，顺序与 KEY_ORDER 一致；1 表示该格是 U 色。
+
+    Raises:
+        ValueError: 底层未完成，无法确定 U 色。
     """
     up = face_colors(flat)[FACE_UP]
+    if up is None:
+        raise ValueError("底层未完成, 无法确定 U 色")
     return "".join("1" if flat[pos] == up else "0" for pos in KEY_ORDER)
+
+
+# 唯一 goal key: 由已还原的顶层代表态推导，避免运行时再手写一遍 mask
+GOAL_KEY = top_mask(build_sample(0))
 
 
 def build_states() -> dict[str, State]:
@@ -124,7 +136,7 @@ def build_states() -> dict[str, State]:
     return {
         keys[cbits]: State(
             sample=samples[cbits],
-            goal=(cbits == 0),
+            goal=(keys[cbits] == GOAL_KEY),
             accept=(cbits in (0, 1, 2)),
         )
         for cbits in range(N_NODES)
@@ -152,6 +164,7 @@ def main() -> None:
     Raises:
         RuntimeError: 搜索、表项校验或穷举校验失败时抛出。
     """
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = parse_args()
     t0 = time.perf_counter()
 
@@ -159,10 +172,11 @@ def main() -> None:
     moves = tuple(Move(name=name, perm=tuple(perm)) for name, perm in op_perms)
 
     states = build_states()
-    print(
-        f"[states] {len(states)} 个, "
-        f"goals {sum(1 for s in states.values() if s.goal)}, "
-        f"accept {sum(1 for s in states.values() if s.accept)}"
+    logger.info(
+        "[states] %d 个, goals %d, accept %d",
+        len(states),
+        sum(1 for s in states.values() if s.goal),
+        sum(1 for s in states.values() if s.accept),
     )
 
     problem = Problem(
@@ -177,25 +191,38 @@ def main() -> None:
     report = result.report
 
     for step in report.trace:
-        print(
-            f"[mitm] 深度 {step.depth}: 新增 {step.added}, "
-            f"候选 {step.fresh}, 拒绝 {step.rejected}, "
-            f"覆盖 {step.covered}/{step.total}"
+        logger.info(
+            "[mitm] 深度 %d: 新增 %d, 候选 %d, 拒绝 %d, 覆盖 %d/%d",
+            step.depth,
+            step.added,
+            step.fresh,
+            step.rejected,
+            step.covered,
+            step.total,
         )
-    print(
-        f"[connect] 半边深度 {report.half_depth}, "
-        f"生成元 {report.generators}, 拒绝生成元 {report.rejected_generators}"
+    logger.info(
+        "[connect] 半边深度 %d, 生成元 %d, 拒绝生成元 %d",
+        report.half_depth,
+        report.generators,
+        report.rejected_generators,
     )
-    print(f"[dijkstra] 表 {report.entries} 项, 最远 {report.max_cost} 步")
-    if report.unreachable:
-        print(f"[warn] 不是 goal 可达: {len(report.unreachable)} 个")
-    print(f"[timing] search = {report.elapsed_s:.2f}s")
+    logger.info("[dijkstra] 表 %d 项, 最远 %d 步", report.entries, report.max_cost)
+    goal_class = len(states) - len(report.unreachable)
+    logger.info(
+        "[dijkstra] G0 连通类 %d/%d 个状态, 其余 %d 个属于其它 twist 类",
+        goal_class,
+        len(states),
+        len(report.unreachable),
+    )
+    logger.info("[timing] search = %.2fs", report.elapsed_s)
 
     if args.verify:
         state_report = verify(problem, result)
-        print(
-            f"[verify] {state_report.passed}/{state_report.entries} "
-            f"个状态通过, 最多 {state_report.max_hops} 跳"
+        logger.info(
+            "[verify] %d/%d 个状态通过, 最多 %d 跳",
+            state_report.passed,
+            state_report.entries,
+            state_report.max_hops,
         )
         if state_report.failed:
             raise RuntimeError(f"状态校验失败: {state_report.failed}")
@@ -205,20 +232,27 @@ def main() -> None:
     if OUT_PATH.exists():
         old = json.loads(OUT_PATH.read_text(encoding="utf-8"))
         if old == table_json:
-            print("[compare] 与现有 v3.pre.json 一致")
+            logger.info("[compare] 与现有 v3.pre.json 一致")
         else:
             only_old = set(old) - set(table_json)
             only_new = set(table_json) - set(old)
             changed = sum(1 for key in set(old) & set(table_json) if old[key] != table_json[key])
-            print(
-                f"[compare] 与现有表不同: 仅旧 {len(only_old)}, "
-                f"仅新 {len(only_new)}, ops 不同 {changed}"
+            logger.info(
+                "[compare] 与现有表不同: 仅旧 %d, 仅新 %d, ops 不同 %d",
+                len(only_old),
+                len(only_new),
+                changed,
             )
 
     data = json.dumps(table_json, separators=(",", ":"), ensure_ascii=False)
     OUT_PATH.write_text(data, encoding="utf-8")
-    print(f"[export] {OUT_PATH}: {len(table_json)} entries, {OUT_PATH.stat().st_size:,} bytes")
-    print(f"[timing] total = {time.perf_counter() - t0:.2f}s")
+    logger.info(
+        "[export] %s: %d entries, %s bytes",
+        OUT_PATH,
+        len(table_json),
+        f"{OUT_PATH.stat().st_size:,}",
+    )
+    logger.info("[timing] total = %.2fs", time.perf_counter() - t0)
 
 
 if __name__ == "__main__":

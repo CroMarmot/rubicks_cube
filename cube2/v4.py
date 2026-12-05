@@ -7,7 +7,7 @@
 #   4 个顶角回到正确位置 -> 2 阶完成.
 #
 # 原理:
-#   v4.pre.py 搜索保持 fixed 12 格不动、且 U 集合 (顶面 4 格) 不动的生成元,
+#   v4_pre.py 搜索保持 fixed 12 格不动、且 U 集合 (顶面 4 格) 不动的生成元,
 #   在 4! = 24 个顶角置换态上做 Dijkstra, 把「12 格归一化 key -> 下一步操作」
 #   写入 v4.pre.json. 本文件只查表、应用、检查是否全解.
 #
@@ -33,9 +33,10 @@ from common.colors import (
 from common.cube import Perm, flatten, precompute_ops, unflatten
 from common.render import arr_to_3d, show_3ds, show_arr, valid
 from cube2.colors import face_colors
-from cube2.config import N_FLAT, N, _idx
+from cube2.config import N, _idx
 from cube2.moves import OPS
-from cube2.v3 import progress as top_progress
+from cube2.progress import PROGRESS_NAME, is_solved, top_progress
+from cube2.progress import full_progress as progress
 
 # 顶层几何 (v4 自带)
 TOP_CORNERS = (
@@ -50,15 +51,6 @@ DEFAULT_INPUT = Path(__file__).with_name("cube_v3.json")
 TABLE_FILE = Path(__file__).with_name("v4.pre.json")
 OUT_JSON = Path(__file__).with_name("cube_v4.json")
 OUT_WEBP = Path(__file__).with_name("cube_v4.webp")
-
-PROGRESS_NAME: dict[int, str] = {
-    0: "初始状态",
-    1: "底面-单邻角",
-    2: "底面-双邻角",
-    3: "底层完成",
-    4: "顶面同色",
-    5: "完成",
-}
 
 
 def _pd(p: int) -> str:
@@ -78,21 +70,9 @@ def corner_key(flat: bytes) -> str:
     return "".join(str(color_to_face[flat[pos]]) for pos in CORNER_POS)
 
 
-def is_solved(flat: bytes) -> bool:
-    colors = face_colors(flat)
-    return all(c is not None for c in colors) and all(
-        flat[pos] == colors[pos // (N * N)] for pos in range(N_FLAT)
-    )
-
-
-def progress(flat: bytes) -> int:
-    """4 以内复用 v3 的进度; 5 = 全解."""
-    return 5 if is_solved(flat) else top_progress(flat)
-
-
 def load_table(path: Path) -> dict[str, str]:
     if not path.exists():
-        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 cube2/v4.pre.py")
+        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 cube2/v4_pre.py")
     return json.loads(path.read_text(encoding="utf-8"))
 
 

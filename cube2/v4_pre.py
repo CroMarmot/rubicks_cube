@@ -1,29 +1,30 @@
-# v3.pre.py
+# v4_pre.py
 #
-# 预计算「顶面同色」查表 (无任何硬编码公式).
+# 预计算「顶角归位」查表 (无任何硬编码公式).
 #
-# 目标:
-#   U 面 4 格全部为同一色 (由底层推导出的 U 色). 顶层侧面 / 顶层置换不要求正确.
+# 前提: v3 已把底面 + 顶面同色解完, 只剩 4 个顶角的排列.
+# 目标: 4 个顶角回到正确位置 -> 2 阶全解.
 #
-# 与 cube3/v4.pre.py 同一形式 (只是 2 阶、只有角、操作只有 U/R/B 共 9 个):
-#   节点: 3^4 = 81 个顶层朝向态 (每个顶角 3 个 sticker 中 U 色 sticker 的位置).
-#   终端: G0 + 2 个拧角错误态 (角 twist 的 3 个不变量类各一个).
-#   1. 半边: 枚举长度 <= d 的 U/R/B 操作序列 (相邻不同面).
-#   2. MITM: 两段半边 s、t 拼接后若 12 个 fixed sticker 逐格不动, 则 s+t
-#      就是一条合法顶层生成元.
-#   3. 每条生成元在 81 个节点上诱导 mask 转移, 作为有向边.
-#   4. 并查集维护连通性; 每个集合记录「包含的终端数」, 只在合并时更新
-#      「已连到终端的节点数」并检查终止条件.
-#   5. 终止条件: 81 个节点都至少与一个终端连通. 半边深度从 1 逐级增加,
-#      直到连通性满足才停止搜索.
-#   6. 从 G0 做 Dijkstra, 生成 mask -> ops 表 (仅 G0 所在类 27 个).
+# 节点: 4! = 24 个顶角置换态 (顶面 U 色 sticker 都在 U 面).
+#       每个顶角知道一侧颜色即可由块确定另一侧, 所以没有额外朝向态.
+# 终端: G0 (已完成).
+#
+# 生成元: 搜索结果必须同时满足
+#   - fixed 12 格逐格不动
+#   - U 集合 (顶面 4 格) 映射到自身, 保证顶面仍同色
+#
+# 与 cube3/v5_pre.py 同一形式:
+#   MITM 两段半边按 (fixed 签名, U 像集) 拼接;
+#   并查集逐级加深, 24 个节点都连到 G0 才停止;
+#   Dijkstra 从 G0 生成「下一步一段操作」查表.
 #
 # 全程只在长度 24 的一维数组 / sticker 置换上运算.
 #
 # 运行:
-#   uv run cube2/v3.pre.py --verify
+#   uv run cube2/v4_pre.py --verify
 import argparse
 import heapq
+import itertools
 import json
 import sys
 import time
@@ -35,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common.colors import (
     FACE_BACK,
+    FACE_COORDS,
     FACE_FRONT,
     FACE_LEFT,
     FACE_RIGHT,
@@ -46,34 +48,34 @@ from cube2.config import N_FLAT, N, _idx
 from cube2.moves import OPS
 
 type Perm = tuple[int, ...]
-type Seq = tuple[int, ...]
+type State = tuple[int, ...]
 
-# ---------- 顶层几何 (v3 自带) ----------
-TOP_UP = tuple(_idx(FACE_UP, row, col) for row in range(N) for col in range(N))
-TOP_POS = TOP_UP + tuple(
-    _idx(face, 0, col)
-    for face in (FACE_LEFT, FACE_FRONT, FACE_RIGHT, FACE_BACK)
-    for col in range(N)
-)
-FIXED_FLAT = tuple(i for i in range(N_FLAT) if i not in frozenset(TOP_POS))
+# ---------- 顶层几何 (v4 自带) ----------
 TOP_CORNERS = (
     (_idx(FACE_UP, 0, 0), _idx(FACE_BACK, 0, 1), _idx(FACE_LEFT, 0, 0)),
     (_idx(FACE_UP, 0, 1), _idx(FACE_BACK, 0, 0), _idx(FACE_RIGHT, 0, 1)),
     (_idx(FACE_UP, 1, 1), _idx(FACE_FRONT, 0, 1), _idx(FACE_RIGHT, 0, 0)),
     (_idx(FACE_UP, 1, 0), _idx(FACE_FRONT, 0, 0), _idx(FACE_LEFT, 0, 1)),
 )
+TOP_UP = tuple(tri[0] for tri in TOP_CORNERS)
+FIXED_FLAT = tuple(
+    i for i in range(N_FLAT) if i not in frozenset(p for tri in TOP_CORNERS for p in tri)
+)
+CORNER_POS = tuple(p for tri in TOP_CORNERS for p in tri)
 
 # 阶段视图: 不变的 / 要变的 / 忽略的
 LOCKED = FIXED_FLAT
-KEY_ORDER = TOP_POS
+KEY_ORDER = CORNER_POS
 IGNORE: tuple[int, ...] = ()
 
 # ---------- 常量 ----------
-OUT_PATH = Path(__file__).with_name("v3.pre.json")
-N_NODES = 3**4  # 3^4 个顶角朝向态
+OUT_PATH = Path(__file__).with_name("v4.pre.json")
+N_NODES = 4 * 3 * 2 * 1  # 4! 个顶角置换
 OP_NAMES = tuple(name for name, _ in OPS)
 OPS_FACE = tuple(i // 3 for i in range(len(OPS)))
 IDENTITY = tuple(range(N_FLAT))
+U_SET = frozenset(TOP_UP)
+CORNER_INDEX = {pos: i for i, pos in enumerate(KEY_ORDER)}
 
 
 # ===========================================================================
@@ -107,25 +109,14 @@ def fixes_fixed(perm: Perm) -> bool:
 
 
 def fixed_signature(perm: Perm) -> tuple[int, ...]:
-    """perm 在 fixed 12 格上的取值, 用于 MITM 拼接匹配."""
     return tuple(perm[i] for i in LOCKED)
 
 
-def _fixed_requirement(perm: Perm) -> tuple[int, ...]:
-    """前置半边 perm 需要的后半边逆签名."""
-    inv = inverse_perm(perm)
-    return tuple(inv[i] for i in LOCKED)
-
-
-def _apply_indicator(ind: tuple[int, ...], perm: Perm) -> tuple[int, ...]:
-    return tuple(ind[perm[i]] for i in range(N_FLAT))
-
-
-def enumerate_halves(op_perms, depth: int) -> list[tuple[Seq, Perm]]:
+def enumerate_halves(op_perms, depth: int) -> list[tuple[tuple[int, ...], Perm]]:
     """枚举长度 1..depth 的半边序列 (相邻不同面)."""
-    halves: list[tuple[Seq, Perm]] = []
+    halves: list[tuple[tuple[int, ...], Perm]] = []
 
-    def dfs(seq: Seq, perm: Perm, remaining: int) -> None:
+    def dfs(seq: tuple[int, ...], perm: Perm, remaining: int) -> None:
         halves.append((seq, perm))
         if remaining == 0:
             return
@@ -141,100 +132,119 @@ def enumerate_halves(op_perms, depth: int) -> list[tuple[Seq, Perm]]:
 
 
 # ===========================================================================
-# 2. 81 个顶层朝向态 + 3 个终端
+# 2. 24 个顶角置换态
 # ===========================================================================
 
 
-def _indicator_to_mask(ind: tuple[int, ...]) -> int:
-    """把 24 格 U 色指示压成 12 位 mask (bit i 对应 KEY_ORDER[i])."""
-    mask = 0
-    for i, pos in enumerate(KEY_ORDER):
-        if ind[pos]:
-            mask |= 1 << i
-    return mask
+def _normal(face: int) -> tuple[int, int, int]:
+    """面的外法线方向 (从几何坐标推出, 不硬编码)."""
+    coords = FACE_COORDS[face](0, 0, N)
+    normal = [0, 0, 0]
+    for i, v in enumerate(coords):
+        if abs(v) == N:
+            normal[i] = 1 if v > 0 else -1
+    return tuple(normal)
 
 
-def mask_to_key(mask: int) -> str:
-    return "".join("1" if (mask >> i) & 1 else "0" for i in range(len(KEY_ORDER)))
+def _det3(a, b, c) -> int:
+    return (
+        a[0] * (b[1] * c[2] - b[2] * c[1])
+        - a[1] * (b[0] * c[2] - b[2] * c[0])
+        + a[2] * (b[0] * c[1] - b[1] * c[0])
+    )
 
 
-def build_masks() -> dict[int, tuple[int, ...]]:
-    """枚举 3^4 个顶角朝向态: 每个顶角 3 种 U 色 sticker 位置."""
-    masks: dict[int, tuple[int, ...]] = {}
-    for cbits in range(N_NODES):
-        ind = [0] * N_FLAT
-        twists = cbits
-        for tri in TOP_CORNERS:
-            v = twists % 3
-            twists //= 3
-            ind[tri[0] if v == 0 else tri[v]] = 1
-        masks[_indicator_to_mask(tuple(ind))] = tuple(ind)
-    return masks
-
-
-def _g0_indicator() -> tuple[int, ...]:
-    """G0: 4 个顶角的 U 色 sticker 都在 U 面."""
-    ind = [0] * N_FLAT
-    for pos in TOP_UP:
-        ind[pos] = 1
-    return tuple(ind)
-
-
-def build_terminals() -> list[int]:
-    """G0 + 2 个拧角错误态 (角 twist 的 3 个不变量类各一个)."""
-    base = list(_g0_indicator())
-    terms = [_indicator_to_mask(tuple(base))]
-
-    ubl = TOP_CORNERS[0]
-    for v in (1, 2):
-        twist = base[:]
-        twist[ubl[0]] = 0
-        twist[ubl[v]] = 1
-        terms.append(_indicator_to_mask(tuple(twist)))
-    return terms
-
-
-def top_mask(flat: bytes) -> str:
-    up = face_colors(flat)[FACE_UP]
-    if up is None:
-        raise ValueError("底层未完成, 无法确定 U 色")
-    return "".join("1" if flat[pos] == up else "0" for pos in KEY_ORDER)
-
-
-def is_top_done(flat: bytes) -> bool:
-    up = face_colors(flat)[FACE_UP]
-    return up is not None and all(flat[pos] == up for pos in TOP_UP)
-
-
-# ===========================================================================
-# 3. MITM: 长度 <= 2d 的 fixed 保序生成元
-# ===========================================================================
-
-
-def discover_fresh_generators(op_perms, depth: int, processed: set[Perm]) -> dict[Perm, Seq]:
+def build_corner_states() -> dict[State, tuple[int, ...]]:
     """
-    在给定半边深度下, 找出所有「拼接后 fixed 12 格不动」的新生成元.
+    构造 24 个顶角置换态 (U 色 sticker 都在 U 面).
+
+    状态 = 12 个顶层 sticker 的颜色, 顺序与 KEY_ORDER 一致.
+    对每个「块 -> 位置」分配, 根据两边角框的手性决定两个侧面颜色是否交换.
+    """
+    signs = []
+    home_colors = []
+    for tri in TOP_CORNERS:
+        faces = [p // (N * N) for p in tri]
+        signs.append(
+            1 if _det3(_normal(faces[0]), _normal(faces[1]), _normal(faces[2])) > 0 else -1
+        )
+        home_colors.append((faces[1], faces[2]))
+
+    states: dict[State, tuple[int, ...]] = {}
+    for pieces in itertools.permutations(range(4)):
+        vals = []
+        for slot, piece in enumerate(pieces):
+            a, b = home_colors[piece]
+            if signs[piece] != signs[slot]:
+                a, b = b, a
+            vals.extend((0, a, b))
+        states[tuple(vals)] = pieces
+    return states
+
+
+def state_key(state: State) -> str:
+    """12 位 key: 每个顶角 U sticker 固定为 0, 两侧为归一化面序."""
+    return "".join(str(v) for v in state)
+
+
+def corner_key(flat: bytes) -> str:
+    """运行时 key: 先用定色结果把实际颜色归一化成面序, 再按 KEY_ORDER 取 12 格."""
+    colors = face_colors(flat)
+    if any(c is None for c in colors):
+        raise ValueError("底层未完成, 无法确定全部颜色")
+    color_to_face = {c: f for f, c in enumerate(colors) if c is not None}
+    return "".join(str(color_to_face[flat[pos]]) for pos in KEY_ORDER)
+
+
+def is_solved(flat: bytes) -> bool:
+    colors = face_colors(flat)
+    return all(c is not None for c in colors) and all(
+        flat[pos] == colors[pos // (N * N)] for pos in range(N_FLAT)
+    )
+
+
+# ===========================================================================
+# 3. MITM: 保持 fixed + 顶面 U 集合的生成元
+# ===========================================================================
+
+
+def _keeps_top_face(perm: Perm) -> bool:
+    return fixes_fixed(perm) and {perm[i] for i in U_SET} == U_SET
+
+
+def discover_fresh_generators(
+    op_perms, depth: int, processed: set[Perm]
+) -> dict[Perm, tuple[int, ...]]:
+    """
+    找出所有「拼接后 fixed 不动 + U 集合不动」的新生成元.
     返回 perm -> 操作序列 (每个 perm 取最短序列).
     """
     halves = enumerate_halves(op_perms, depth)
-    buckets: dict[tuple[int, ...], list[tuple[Seq, Perm]]] = defaultdict(list)
+    buckets: dict[tuple, list[tuple[tuple[int, ...], Perm]]] = defaultdict(list)
     for seq, perm in halves:
-        buckets[fixed_signature(perm)].append((seq, perm))
+        key = (fixed_signature(perm), frozenset(perm[i] for i in U_SET))
+        buckets[key].append((seq, perm))
 
-    fresh: dict[Perm, Seq] = {}
+    fresh: dict[Perm, tuple[int, ...]] = {}
     # 单步生成元 (U / U2 / U' 只转顶层, 天然固定底层)
     for m in range(len(OPS)):
         perm = op_perms[m][1]
-        if perm in processed or not fixes_fixed(perm):
+        if perm in processed or not _keeps_top_face(perm):
             continue
         fresh[perm] = (m,)
 
-    # 半边 s + 半边 t: 需要 P_t 在 fixed 上等于 P_s^-1
+    # 半边 s + 半边 t: fixed 与 U 像集都要匹配
     for seq_s, perm_s in halves:
-        requirement = _fixed_requirement(perm_s)
+        inv_s = inverse_perm(perm_s)
+        requirement = (
+            tuple(inv_s[i] for i in LOCKED),
+            frozenset(inv_s[u] for u in U_SET),
+        )
         for seq_t, perm_t in buckets.get(requirement, ()):
             perm = compose_perm(perm_s, perm_t)
             if perm == IDENTITY or perm in processed:
+                continue
+            if not _keeps_top_face(perm):
                 continue
             seq = seq_s + seq_t
             old = fresh.get(perm)
@@ -292,13 +302,13 @@ class TerminalUnionFind[T: Hashable]:
 def connect_with_union_find[T: Hashable, P](
     nodes: Iterable[T],
     terminals: Iterable[T],
-    discover: Callable[[int, set[Perm]], dict[Perm, Seq]],
+    discover: Callable[[int, set[Perm]], dict[Perm, tuple[int, ...]]],
     make_transition: Callable[[Perm], tuple[P, dict[T, T]] | None],
     log: Callable[[int, int, int, int, TerminalUnionFind[T]], None],
-) -> tuple[list[tuple[Seq, P]], list[dict[T, T]], int, TerminalUnionFind[T]]:
+) -> tuple[list[tuple[tuple[int, ...], P]], list[dict[T, T]], int, TerminalUnionFind[T]]:
     node_list = list(nodes)
     uf = TerminalUnionFind(node_list, terminals)
-    gens: list[tuple[Seq, P]] = []
+    gens: list[tuple[tuple[int, ...], P]] = []
     trans: list[dict[T, T]] = []
     processed: set[Perm] = set()
     depth = 0
@@ -332,10 +342,9 @@ def connect_with_union_find[T: Hashable, P](
 def dijkstra_to_goal[T: Hashable, P](
     nodes: Iterable[T],
     goal: T,
-    gens: list[tuple[Seq, P]],
+    gens: list[tuple[tuple[int, ...], P]],
     trans: list[dict[T, T]],
 ) -> tuple[dict[T, int], dict[T, tuple[T, int]]]:
-    """dist[node] = 走到 goal 的最少步数; nxt[node] = (下一步, 生成元下标)."""
     inv_trans = [{b: a for a, b in mp.items()} for mp in trans]
     inf = 10**9
     dist: dict[T, int] = {n: inf for n in nodes}
@@ -356,17 +365,16 @@ def dijkstra_to_goal[T: Hashable, P](
     return dist, nxt
 
 
-def build_table(masks, g0_mask: int, gens, dist, nxt) -> dict[str, str]:
-    """每个 mask 只记录最短路上下一步那一段操作; 运行时逐跳查表."""
+def build_table(states, g0: State, gens, dist, nxt) -> dict[str, str]:
     table: dict[str, str] = {}
-    for mask in sorted(masks):
-        if dist[mask] == 10**9:
+    for st in states:
+        if dist[st] == 10**9:
             continue
-        if mask == g0_mask:
-            table[mask_to_key(mask)] = ""
+        if st == g0:
+            table[state_key(st)] = ""
             continue
-        _, g = nxt[mask]
-        table[mask_to_key(mask)] = " ".join(OP_NAMES[i] for i in gens[g][0])
+        _, g = nxt[st]
+        table[state_key(st)] = " ".join(OP_NAMES[i] for i in gens[g][0])
     return table
 
 
@@ -375,24 +383,27 @@ def build_table(masks, g0_mask: int, gens, dist, nxt) -> dict[str, str]:
 # ===========================================================================
 
 
-def build_mask_graph(masks, op_perms, terminals):
+def build_corner_graph(states, op_perms, terminals):
     def discover(depth: int, processed: set[Perm]):
         return discover_fresh_generators(op_perms, depth, processed)
 
     def make_transition(perm: Perm):
-        mp = {m: _indicator_to_mask(_apply_indicator(ind, perm)) for m, ind in masks.items()}
-        if len(set(mp.values())) != len(masks):
-            raise RuntimeError("生成元在 mask 上不是双射")
-        return perm, mp
+        if any(perm[pos] not in CORNER_INDEX for pos in KEY_ORDER):
+            raise RuntimeError("生成元把角 sticker 映射到了非角位置")
+        t = tuple(CORNER_INDEX[perm[pos]] for pos in KEY_ORDER)
+        mp = {st: tuple(st[t[i]] for i in range(len(KEY_ORDER))) for st in states}
+        if len(set(mp.values())) != len(states):
+            raise RuntimeError("生成元在顶角态上不是双射")
+        return t, mp
 
-    def log(depth: int, added: int, fresh_count: int, total_gens: int, uf) -> None:
+    def log(depth: int, added: int, _fresh_count: int, total_gens: int, uf) -> None:
         print(
             f"[mitm] 半边深度 {depth}: 新增生成元 {added}, 累计 {total_gens}, "
             f"终端连通 {uf.covered}/{uf.total}, 并查集 {uf.merges} 次合并"
         )
 
     gens, trans, depth, uf = connect_with_union_find(
-        masks.keys(), terminals, discover, make_transition, log
+        states.keys(), terminals, discover, make_transition, log
     )
     print(f"[connect] 连通性达成于半边深度 {depth} (最大操作跨度 {2 * depth})")
     if uf.covered != uf.total:
@@ -400,47 +411,34 @@ def build_mask_graph(masks, op_perms, terminals):
     return gens, trans, uf
 
 
-def build_state_graph(gen_perms: list[Perm]) -> set[bytes]:
-    """从完成态出发, 用生成元做 BFS, 得到全部 fixed 合法状态."""
-    start = build_solved_flat()
-    seen = {start}
-    queue = [start]
-    head = 0
-    while head < len(queue):
-        flat = queue[head]
-        head += 1
-        for perm in gen_perms:
-            nxt = apply_flat(flat, perm)
-            if nxt not in seen:
-                seen.add(nxt)
-                queue.append(nxt)
-    return seen
-
-
-def verify_table(table: dict[str, str], states: set[bytes], op_perms) -> None:
-    """逐跳查表, 同一 mask 的所有 fixed 合法状态都能走到顶面同色."""
-    groups: dict[str, list[bytes]] = defaultdict(list)
-    for flat in states:
-        groups[top_mask(flat)].append(flat)
-    missing = set(groups) - set(table)
-    if missing:
-        raise RuntimeError(f"有 {len(missing)} 个 mask 不在表中")
-    name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
-    for key, flats in groups.items():
-        for flat in flats:
-            cur = flat
-            cur_key = key
-            guard = 0
-            while table[cur_key]:
-                for name in table[cur_key].split():
-                    cur = apply_flat(cur, op_perms[name_to_idx[name]][1])
-                cur_key = top_mask(cur)
-                guard += 1
-                if guard > 1000:
-                    raise RuntimeError("逐跳查表次数异常")
-            if not is_top_done(cur):
-                raise RuntimeError(f"mask {key} 的逐跳 ops 无法解出组内全部状态")
-    print(f"[verify] {len(groups)} 个 mask, {len(states)} 个状态全部通过")
+def verify_table(table: dict[str, str], states, g0: State, op_perms) -> None:
+    """用真实 24 格状态逐跳查表, 校验每个顶角置换都能回到完成态."""
+    name_to_idx = {name: i for i, name in enumerate(OP_NAMES)}
+    solved = build_solved_flat()
+    g0_key = state_key(g0)
+    for st in states:
+        flat = bytearray(solved)
+        for i, pos in enumerate(KEY_ORDER):
+            flat[pos] = st[i]
+        cur = bytes(flat)
+        guard = 0
+        while not is_solved(cur):
+            key = corner_key(cur)
+            seg = table.get(key)
+            if seg is None:
+                raise RuntimeError(f"逐跳缺少 key: {key}")
+            if not seg:
+                raise RuntimeError(f"key {key} 的逐跳 ops 为空但未完成")
+            for name in seg.split():
+                cur = apply_flat(cur, op_perms[name_to_idx[name]][1])
+            guard += 1
+            if guard > 1000:
+                raise RuntimeError("逐跳查表次数异常")
+        if corner_key(cur) != g0_key:
+            raise RuntimeError("解完后 key 不是 G0")
+    if len(table) != len(states):
+        raise RuntimeError(f"表条目 {len(table)} != 顶角态 {len(states)}")
+    print(f"[verify] {len(table)} 个顶角置换态逐跳查表全部回到 G0")
 
 
 def export(table: dict[str, str], out_path: Path) -> None:
@@ -450,8 +448,8 @@ def export(table: dict[str, str], out_path: Path) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="预计算 v3 顶面同色查表")
-    parser.add_argument("--verify", action="store_true", help="校验 fixed 合法状态 (默认关闭)")
+    parser = argparse.ArgumentParser(description="预计算 v4 顶角归位查表")
+    parser.add_argument("--verify", action="store_true", help="逐跳校验全部顶角态 (默认关闭)")
     return parser.parse_args()
 
 
@@ -468,35 +466,29 @@ def main() -> None:
 
     op_perms = precompute_ops(N, OPS)
 
-    masks = build_masks()
-    if len(masks) != N_NODES:
-        raise RuntimeError(f"顶层朝向态数量 {len(masks)} != {N_NODES}")
-    print(f"[masks] 顶层朝向态 = {len(masks)}")
+    states = build_corner_states()
+    if len(states) != N_NODES:
+        raise RuntimeError(f"顶角态数量 {len(states)} != {N_NODES}")
 
-    terminals = build_terminals()
-    if len(set(terminals)) != 3 or not all(t in masks for t in terminals):
-        raise RuntimeError("终端构造失败")
-    print("[terminals] G0 + 2 个拧角错误态已生成")
+    g0 = tuple(v for tri in TOP_CORNERS for v in (0, tri[1] // (N * N), tri[2] // (N * N)))
+    if g0 not in states:
+        raise RuntimeError("G0 不在 24 个顶角态中")
+    print(f"[states] 顶角置换态 = {len(states)}")
     lap("setup")
 
-    gens, trans, _uf = build_mask_graph(masks, op_perms, terminals)
+    gens, trans, _uf = build_corner_graph(states, op_perms, [g0])
     lap("search+graph")
 
-    g0_mask = terminals[0]
-    dist, nxt = dijkstra_to_goal(masks, g0_mask, gens, trans)
-    reachable = sum(1 for m in masks if dist[m] < 10**9)
-    print(f"[dijkstra] G0 连通类节点 = {reachable}")
+    dist, nxt = dijkstra_to_goal(states, g0, gens, trans)
+    reachable = sum(1 for st in states if dist[st] < 10**9)
+    print(f"[dijkstra] 可解顶角态 = {reachable}, 最远步数 = {max(dist.values())}")
     lap("dijkstra")
 
-    table = build_table(masks, g0_mask, gens, dist, nxt)
+    table = build_table(states, g0, gens, dist, nxt)
     lap("table")
 
     if args.verify:
-        gen_perms = [perm for _, perm in gens]
-        states = build_state_graph(gen_perms)
-        print(f"[graph] fixed 合法状态 = {len(states)}")
-        lap("state_graph")
-        verify_table(table, states, op_perms)
+        verify_table(table, states, g0, op_perms)
         lap("verify")
 
     export(table, OUT_PATH)

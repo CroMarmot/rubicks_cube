@@ -1,4 +1,4 @@
-# v4.pre.py
+# v4_pre.py
 #
 # 预计算「顶面全黄」查表 (无任何硬编码公式).
 #
@@ -20,7 +20,7 @@
 #   6. 从 G0 做 Dijkstra, 生成 mask -> ops 表 (仅 G0 所在类 216 个).
 #
 # 运行:
-#   uv run v4.pre.py --verify
+#   uv run v4_pre.py --verify
 import argparse
 import json
 import time

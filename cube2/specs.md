@@ -50,7 +50,7 @@ v2 / v3 共用该函数，因此异色配置同样适用。
 
 目标：`U` 面 4 格全部为推导出的 `U` 色；顶层侧面 / 顶层置换不要求正确。
 
-与 3 阶 `v4.pre.py → v4.py` 同一形式，只是规模更小：
+与 3 阶 `v4_pre.py → v4.py` 同一形式，只是规模更小：
 
 - **顶点**：`3^4 = 81` 个顶层朝向态（每个顶角 3 个 sticker 中 `U` 色 sticker 的位置）。
 - **终端**：`G0` + 2 个拧角错误态（角 twist 的 3 个不变量类各一个）。
@@ -101,13 +101,13 @@ uv run cube2/v2.py --stop 1      # 只到「一个相邻角正确」
 uv run cube2/v2.py --show
 
 # v3: 顶面同色 (默认读取 cube_v2.json)
-uv run cube2/v3.pre.py --verify  # 生成 v3.pre.json 并校验
+uv run cube2/v3_pre.py --verify  # 生成 v3.pre.json 并校验
 uv run cube2/v3.py
 uv run cube2/v3.py --stop 3      # 只要求底层完成
 uv run cube2/v3.py --show
 
 # v4: 顶角归位 / 全解 (默认读取 cube_v3.json)
-uv run cube2/v4.pre.py --verify  # 生成 v4.pre.json 并校验
+uv run cube2/v4_pre.py --verify  # 生成 v4.pre.json 并校验
 uv run cube2/v4.py
 uv run cube2/v4.py --show
 ```

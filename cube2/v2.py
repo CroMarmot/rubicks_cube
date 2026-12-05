@@ -24,45 +24,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.colors import CUBE, FACE_BACK, FACE_DOWN, FACE_RIGHT
+from common.colors import CUBE
 from common.cube import OpPerms, Perm, flatten, precompute_ops, unflatten
 from common.render import arr_to_3d, show_3ds, show_arr, valid
-from cube2.colors import face_colors
 from cube2.config import DEMO_CUBE, N
 from cube2.moves import OPS
+from cube2.progress import PROGRESS_NAME
+from cube2.progress import bottom_progress as progress
 
 # 1×(6nn) 扁平状态
 type Flat = bytes
 
-PROGRESS_NAME: dict[int, str] = {
-    0: "初始状态",
-    1: "底面-单邻角",
-    2: "底面-双邻角",
-    3: "底层完成",
-}
-
 OUT_JSON = Path(__file__).with_name("cube_v2.json")
 OUT_WEBP = Path(__file__).with_name("cube_v2.webp")
-
-
-def _idx(face: int, row: int, col: int) -> int:
-    return face * N * N + row * N + col
-
-
-def progress(flat: Flat) -> int:
-    """底面阶段进度: 0..3 (相邻角先按共享的两个面判定)."""
-    colors = face_colors(flat)
-    right, back = colors[FACE_RIGHT], colors[FACE_BACK]
-    if right is None or back is None:
-        return (right is not None) + (back is not None)
-
-    # 两个相邻角成立 -> 块已确定; 用 D / B / R 三色拼最后一个角
-    dbr_ok = (
-        flat[_idx(FACE_DOWN, 1, 1)] == colors[FACE_DOWN]
-        and flat[_idx(FACE_BACK, 1, 0)] == back
-        and flat[_idx(FACE_RIGHT, 1, 1)] == right
-    )
-    return 3 if dbr_ok else 2
 
 
 def _apply(state: Flat, perm: Perm) -> Flat:

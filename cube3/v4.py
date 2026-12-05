@@ -4,7 +4,7 @@
 #   U 面 9 格全部变黄 (progress=36). 顶层一圈 / 顶层置换不要求正确.
 #
 # 原理:
-#   v4.pre.py 自动搜索「F2L 逐格不动」的操作序列, 在顶层状态图上
+#   v4_pre.py 自动搜索「F2L 逐格不动」的操作序列, 在顶层状态图上
 #   做 Dijkstra, 并把「顶层 21 格 0/1 mask -> 解法」写入 v4.pre.json.
 #   本文件只做三件事:
 #     1. 计算顶层 21 格 mask (与顶面中心颜色一致=1, 其它=0)
@@ -185,7 +185,7 @@ def progress(cube: CUBE) -> int:
 
 def top_mask(cube: CUBE) -> str:
     """
-    与 v4.pre.py 完全一致的查表 key: 顶层 21 格, 与顶面中心颜色一致=1, black=0.
+    与 v4_pre.py 完全一致的查表 key: 顶层 21 格, 与顶面中心颜色一致=1, black=0.
 
     注意: 这里不硬编码 YELLOW, 而是以「顶面中心颜色」为准,
     和其它版本一样, 中心块颜色不参与旋转.
@@ -200,7 +200,7 @@ def top_mask(cube: CUBE) -> str:
 def load_table(path: str) -> dict[str, str]:
     p = Path(path)
     if not p.exists():
-        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 v4.pre.py")
+        raise FileNotFoundError(f"预计算表 {path} 不存在, 请先运行 v4_pre.py")
     return json.loads(p.read_text(encoding="utf-8"))
 
 

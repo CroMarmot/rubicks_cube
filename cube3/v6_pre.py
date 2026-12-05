@@ -1,4 +1,4 @@
-# v6.pre.py
+# v6_pre.py
 #
 # 预计算「顶棱归位 / 完成魔方」查表 (无任何硬编码公式).
 #
@@ -27,7 +27,7 @@
 # Dijkstra: 从 G0 沿反向边求每个合法顶棱态的最短下一步操作.
 #
 # 运行:
-#   uv run v6.pre.py --verify
+#   uv run v6_pre.py --verify
 import argparse
 import itertools
 import json
@@ -285,9 +285,7 @@ def export(table: dict[str, str], out_path: str) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="预计算 v6 顶棱归位查表")
-    parser.add_argument(
-        "--verify", action="store_true", help="逐跳校验全部合法顶棱态 (默认关闭)"
-    )
+    parser.add_argument("--verify", action="store_true", help="逐跳校验全部合法顶棱态 (默认关闭)")
     return parser.parse_args()
 
 

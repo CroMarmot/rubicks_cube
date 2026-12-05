@@ -161,6 +161,7 @@ def progress(cube: CUBE) -> int:
 
 # ---------- DFS (同 v3 剪枝: 同面跳过 + 同轴乱序跳过, 逻辑不变, CUBE 版) ----------
 
+
 def dfs(
     state_path: list[CUBE],
     op_path: list[int],
@@ -231,7 +232,7 @@ def solve(
     t_pre0 = time.perf_counter()
     op_perms = precompute_ops(n, OPS)
     t_pre = time.perf_counter() - t_pre0
-    print(f"[v4] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
+    print(f"[v4] 预计算完成, 耗时 {t_pre * 1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
 
     snapshots: list[CUBE] = [cube]
     titles: list[str] = ["init"]
@@ -311,7 +312,9 @@ def load_cube(path: str) -> CUBE:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v4 (CUBE 优化 + 完整求解 0-36)")
+    parser = argparse.ArgumentParser(
+        description="Rubik cube DFS solver v4 (CUBE 优化 + 完整求解 0-36)"
+    )
     parser.add_argument(
         "--input", type=str, default=DEFAULT_INPUT, help=f"输入 JSON (默认 {DEFAULT_INPUT})"
     )

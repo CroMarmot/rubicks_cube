@@ -1,4 +1,4 @@
-# v2.1: 基于预计算 sticker 置换 + CUBE 结构的高效 DFS 求解器
+# v2_1: 基于预计算 sticker 置换 + CUBE 结构的高效 DFS 求解器
 # 思路:
 #   1. 给 54 个 sticker 分配 id 0..53, 用旧的 3D dict 路径一次性预计算
 #      每个操作 (U/U2/U'/D/.../B') 作用在 sticker id 上的置换表 (tuple)
@@ -11,9 +11,9 @@
 #   4. 输出路径保持 cube_v2.json / cube_v2.webp 不变, 与 v2 兼容
 #
 # 运行:
-#   uv run v2.1.py                 # 默认 stop=8
-#   uv run v2.1.py --stop 4        # 快速验证
-#   uv run v2.1.py --show          # GUI 弹窗
+#   uv run v2_1.py                 # 默认 stop=8
+#   uv run v2_1.py --stop 4        # 快速验证
+#   uv run v2_1.py --show          # GUI 弹窗
 import argparse
 import json
 import time
@@ -65,6 +65,7 @@ def _progress_desc(p: int) -> str:
 # 与 v2 的 progress() 结构完全对应, 只是 c(xyz)->int 换成
 # c(face_fn, i, j)->int, 由 fc_up/fc_left 等函数直接读 cube
 # ===========================================================================
+
 
 def progress(cube: CUBE) -> int:
     """只针对 3 阶魔方; 返回已完成的里程碑计数"""
@@ -118,6 +119,7 @@ def progress(cube: CUBE) -> int:
 # DFS (CUBE 版本)
 # ===========================================================================
 
+
 def dfs(
     state_path: list[CUBE],
     op_path: list[str],
@@ -160,6 +162,7 @@ def solve_steps(
 # 求解主流程
 # ===========================================================================
 
+
 def solve(
     cube: CUBE,
     *,
@@ -172,11 +175,11 @@ def solve(
         matplotlib.use("Agg")
 
     n = len(cube[0])
-    print(f"[v2.1] 预计算 sticker 置换表 (n={n}) ...", flush=True)
+    print(f"[v2_1] 预计算 sticker 置换表 (n={n}) ...", flush=True)
     t_pre0 = time.perf_counter()
     op_perms = precompute_ops(n, OPS)
     t_pre = time.perf_counter() - t_pre0
-    print(f"[v2.1] 预计算完成, 耗时 {t_pre*1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
+    print(f"[v2_1] 预计算完成, 耗时 {t_pre * 1000:.1f} ms, 共 {len(op_perms)} 个操作", flush=True)
 
     snapshots: list[CUBE] = [cube]
     titles: list[str] = ["init"]
@@ -186,7 +189,7 @@ def solve(
     global_step = 0
     milestones: list[dict] = []
 
-    print(f"[v2.1] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
+    print(f"[v2_1] 开始求解, 目标 stop={stop} ({_progress_desc(stop)})")
 
     t_dfs_start = time.perf_counter()
     for dst_milestone in range(1, stop + 1):
@@ -215,7 +218,7 @@ def solve(
 
     total = global_step
     print(
-        f"\n[v2.1] 完成! 共 {total} 步, 最终 progress={cur_progress} "
+        f"\n[v2_1] 完成! 共 {total} 步, 最终 progress={cur_progress} "
         f"[{_progress_desc(cur_progress)}], DFS 总耗时 {total_dfs_time:.3f}s"
     )
 
@@ -231,7 +234,7 @@ def solve(
                 f.write(",")
             f.write("\n")
         f.write("]\n")
-    print(f"[v2.1] JSON 已保存到 {json_path}")
+    print(f"[v2_1] JSON 已保存到 {json_path}")
 
     # 终端展开
     for snap, t in zip(snapshots, titles):
@@ -242,12 +245,13 @@ def solve(
     # 3D 展示 (需要临时转回 cube3d)
     final_path = OUT_FILE if cur_progress == 8 else f"cube_v2.{cur_progress}.webp"
     from utils import arr_to_3d
+
     cube3d_snaps = [arr_to_3d(s) for s in snapshots]
     show_3ds(cube3d_snaps, titles=titles, save_path=final_path, do_show=do_show)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v2.1 (CUBE 优化)")
+    parser = argparse.ArgumentParser(description="Rubik cube DFS solver v2_1 (CUBE 优化)")
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
     parser.add_argument("--stop", type=int, default=8, help="求解到第几个里程碑 (默认 8)")
     args = parser.parse_args()

@@ -42,11 +42,11 @@ MIDDLE_GROUPS = (4, 5, 6, 7)  # FL, FR, RB, BL
 
 
 def _load_pre_defs():
-    """从 v3.pre.py 读取 key 的位置定义, 保证与预计算完全一致."""
-    path = Path(__file__).with_name("v3.pre.py")
+    """从 v3_pre.py 读取 key 的位置定义, 保证与预计算完全一致."""
+    path = Path(__file__).with_name("v3_pre.py")
     spec = importlib.util.spec_from_file_location("v3_pre_defs", path)
     if spec is None or spec.loader is None:
-        raise ImportError("无法加载 v3.pre.py")
+        raise ImportError("无法加载 v3_pre.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -433,7 +433,7 @@ def main() -> None:
 
     table_path = Path(args.table)
     if not table_path.exists():
-        raise FileNotFoundError(f"预计算表 {args.table} 不存在, 请先运行 uv run v3.pre.py")
+        raise FileNotFoundError(f"预计算表 {args.table} 不存在, 请先运行 uv run v3_pre.py")
     tables = json.loads(table_path.read_text(encoding="utf-8"))
 
     cube = load_cube(args.input)
