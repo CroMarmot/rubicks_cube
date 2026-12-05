@@ -3,8 +3,7 @@
 # 固定角 LFD: 只允许 U / R / B, 每个面含 1/2/3 倍操作 (共 9 个).
 # 运算使用 1×(6nn) 扁平 bytes; 只做展示时还原成 [6][2][2].
 #
-# 定色 (不用 opposite): 固定角 LFD 给出 L/F/D 三色; 相邻角只比对与固定角
-# 共享的两个面, 两角都成立后由块推出 R/B, 再由 6 色总和反推 U.
+# 定色 (不用 opposite): 见 cube2/colors.py, 返回 ULFRBD 面序数组.
 #
 # 底面 progress (按与固定块的关联计分):
 #   0 初始状态 (仅对角正确也得 0)
@@ -25,17 +24,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.colors import (
-    CUBE,
-    FACE_BACK,
-    FACE_DOWN,
-    FACE_FRONT,
-    FACE_LEFT,
-    FACE_RIGHT,
-)
+from common.colors import CUBE, FACE_BACK, FACE_DOWN, FACE_RIGHT
 from common.cube import OpPerms, Perm, flatten, precompute_ops, unflatten
 from common.render import arr_to_3d, show_3ds, show_arr, valid
-from cube2.config import DEMO_CUBE, LFD_FLAT, N
+from cube2.colors import face_colors
+from cube2.config import DEMO_CUBE, N
 from cube2.moves import OPS
 
 # 1×(6nn) 扁平状态
@@ -56,39 +49,16 @@ def _idx(face: int, row: int, col: int) -> int:
     return face * N * N + row * N + col
 
 
-# 固定角的 3 个 sticker (LFD), 顺序与 LFD_FLAT 一致: L / F / D
-ANCHOR_L, ANCHOR_F, ANCHOR_D = LFD_FLAT
-
-# 6 个面颜色值之和, 用于反推最后一面颜色
-COLOR_SUM = sum(range(6))
-
-
-def _ensure_distinct(color: int, known: tuple[int, ...]) -> None:
-    """新确定一个面颜色时, 校验它与已知颜色不重复."""
-    if color in known:
-        raise ValueError(f"颜色配置非法: 面颜色 {color} 与已知颜色 {known} 重复")
-
-
 def progress(flat: Flat) -> int:
     """底面阶段进度: 0..3 (相邻角先按共享的两个面判定)."""
-    left, front, down = flat[ANCHOR_L], flat[ANCHOR_F], flat[ANCHOR_D]
+    colors = face_colors(flat)
+    right, back = colors[FACE_RIGHT], colors[FACE_BACK]
+    if right is None or back is None:
+        return (right is not None) + (back is not None)
 
-    dfr_ok = flat[_idx(FACE_DOWN, 0, 1)] == down and flat[_idx(FACE_FRONT, 1, 1)] == front
-    dbl_ok = flat[_idx(FACE_DOWN, 1, 0)] == down and flat[_idx(FACE_LEFT, 1, 0)] == left
-    if not (dfr_ok and dbl_ok):
-        return dfr_ok + dbl_ok
-
-    # 两个相邻角成立 -> 块已确定, 由第三个 sticker 得到右 / 后颜色
-    right = flat[_idx(FACE_RIGHT, 1, 0)]
-    _ensure_distinct(right, (left, front, down))
-    back = flat[_idx(FACE_BACK, 1, 1)]
-    _ensure_distinct(back, (left, front, down, right))
-    up = COLOR_SUM - left - front - down - back - right
-    _ensure_distinct(up, (left, front, down, back, right))
-
-    # 用 D / B / R 三色拼最后一个角
+    # 两个相邻角成立 -> 块已确定; 用 D / B / R 三色拼最后一个角
     dbr_ok = (
-        flat[_idx(FACE_DOWN, 1, 1)] == down
+        flat[_idx(FACE_DOWN, 1, 1)] == colors[FACE_DOWN]
         and flat[_idx(FACE_BACK, 1, 0)] == back
         and flat[_idx(FACE_RIGHT, 1, 1)] == right
     )
@@ -168,7 +138,9 @@ def solve(cube: CUBE, *, stop: int = 3, do_show: bool = False) -> None:
         if progress(flat) >= milestone:
             continue
         ops = solve_steps(flat, milestone, op_perms)
-        print(f"  milestone {milestone} [{PROGRESS_NAME[milestone]}]: {len(ops)} 步 = {' '.join(ops)}")
+        print(
+            f"  milestone {milestone} [{PROGRESS_NAME[milestone]}]: {len(ops)} 步 = {' '.join(ops)}"
+        )
         for name in ops:
             flat = _apply(flat, perm_by_name[name])
             step += 1
@@ -201,7 +173,9 @@ def solve(cube: CUBE, *, stop: int = 3, do_show: bool = False) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="2×2×2 底面阶段求解 (progress + IDDFS)")
     parser.add_argument("--show", action="store_true", help="GUI 弹窗")
-    parser.add_argument("--stop", type=int, default=3, choices=(1, 2, 3), help="目标 progress (默认 3)")
+    parser.add_argument(
+        "--stop", type=int, default=3, choices=(1, 2, 3), help="目标 progress (默认 3)"
+    )
     args = parser.parse_args()
     solve(DEMO_CUBE, stop=args.stop, do_show=args.show)
 

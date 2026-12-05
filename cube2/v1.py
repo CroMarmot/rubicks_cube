@@ -20,24 +20,27 @@ OUT_FILE = str(Path(__file__).resolve().parent / "cube_v1.webp")
 
 def solve(cli: bool, do_show: bool) -> None:
     base = arr_to_3d(DEMO_CUBE)
-    snaps = [base]
-    titles = ["orig"]
+    turns = {}
 
     for name, fn in ROTATIONS.items():
         snap = fn(base)
         arr = cube3d_to_arr(snap, n=N)
         for (f, i, j), color in zip(LFD_STICKERS, LFD_COLORS):
             assert arr[f][i][j] == color, f"固定角被 {name} 破坏"
-        snaps.append(snap)
-        titles.append(name)
+        turns[name] = snap
 
     if cli:
-        for snap, title in zip(snaps, titles):
-            print(f"\n=== {title} ===")
+        print("\n=== orig ===")
+        show_arr(cube3d_to_arr(base, n=N))
+        for name, snap in turns.items():
+            print(f"\n=== {name} ===")
             show_arr(cube3d_to_arr(snap, n=N))
         return
 
-    show_3ds(snaps, titles=titles, save_path=OUT_FILE, do_show=do_show)
+    # 2 行 3 列: 空 / U / R ; B / 原始 / 空
+    slots = [None, turns["U"], turns["R"], turns["B"], base, None]
+    titles = ["", "U", "R", "B", "orig", ""]
+    show_3ds(slots, titles=titles, save_path=OUT_FILE, do_show=do_show, layout=(2, 3))
 
 
 def main() -> None:

@@ -143,27 +143,33 @@ def draw_cube_3d(ax, cube_3d: CUBE3D, title: str) -> None:
 
 
 def show_3ds(
-    cube_3ds: list[CUBE3D],
+    cube_3ds: list[CUBE3D | None],
     titles: list[str] | None = None,
     save_path: str | None = None,
     do_show: bool = False,
+    layout: tuple[int, int] | None = None,
 ) -> None:
-    """通用 3D 网格展示; 始终 N×N 正方形布局 (N = ceil(sqrt(cnt)))"""
+    """通用 3D 网格展示; 默认 N×N 正方形布局 (N = ceil(sqrt(cnt)));
+    layout=(rows, cols) 可指定行列; 列表中的 None 表示空位."""
     cnt = len(cube_3ds)
     if cnt == 0:
         return
-    n = max(1, math.ceil(math.sqrt(cnt)))
-    rows = cols = n
-    fig = plt.figure(figsize=(4 * n, 4 * n))
+    if layout is None:
+        n = max(1, math.ceil(math.sqrt(cnt)))
+        rows = cols = n
+    else:
+        rows, cols = layout
+    fig = plt.figure(figsize=(4 * cols, 4 * rows))
 
-    for i in range(cnt):
+    for i in range(rows * cols):
+        snap = cube_3ds[i] if i < cnt else None
+        if snap is None:
+            ax = fig.add_subplot(rows, cols, i + 1)
+            ax.axis("off")
+            continue
         ax = fig.add_subplot(rows, cols, i + 1, projection="3d")
         t = titles[i] if titles and i < len(titles) else f"#{i}"
-        draw_cube_3d(ax, cube_3ds[i], t)
-
-    for i in range(cnt, rows * cols):
-        ax = fig.add_subplot(rows, cols, i + 1)
-        ax.axis("off")
+        draw_cube_3d(ax, snap, t)
 
     fig.tight_layout()
     if save_path:
