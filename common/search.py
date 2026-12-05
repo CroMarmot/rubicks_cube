@@ -1,21 +1,22 @@
 # common/search.py
-#
-# 通用搜索工具: MITM + 并查集 + Dijkstra + 查表 + 运行时应用.
-# 只处理内存对象, 不做文件读写 / JSON / 渲染.
-#
-# 输入约定:
-#   - locked: 生成元必须逐格不动的位置.
-#   - states: key -> State(sample, goal, accept).
-#       sample 是某个真实 flat 代表态, 必须满足 key_of(sample) == key;
-#       所有 sample 在 locked 上的取值必须相同.
-#   - moves: name + perm, perm 是完整 flat 的 sticker 置换.
-#   - key_of: flat -> key, 搜索侧和运行侧共用.
-#   - can_follow: 可选, 控制连续操作; 默认同一面不连续.
-#
-# 输出:
-#   - SearchResult.table: key -> 下一段操作名.
-#   - SearchResult.report: 覆盖 / 生成元 / 深度 / 表项等摘要.
-#   - SearchResult.generator_perms: 发现的生成元置换, 供调用者额外校验.
+"""通用 MITM 搜索工具.
+
+只处理内存对象, 不做文件读写 / JSON / 渲染.
+
+输入约定:
+    - locked: 生成元必须逐格不动的位置.
+    - states: key -> State(sample, goal, accept). sample 是某个真实 flat
+      代表态, 必须满足 key_of(sample) == key; 所有 sample 在 locked 上的
+      取值必须相同.
+    - moves: name + perm, perm 是完整 flat 的 sticker 置换.
+    - key_of: flat -> key, 搜索侧和运行侧共用.
+    - can_follow: 可选, 控制连续操作; 默认同一面不连续.
+
+输出:
+    - SearchResult.table: key -> 下一段操作名.
+    - SearchResult.report: 覆盖 / 生成元 / 深度 / 表项等摘要.
+    - SearchResult.generator_perms: 发现的生成元置换, 供调用者额外校验.
+"""
 
 from __future__ import annotations
 
@@ -33,6 +34,8 @@ INF = 10**9
 
 
 class Move(BaseModel):
+    """一次可执行操作: 名称 + 完整 flat 的 sticker 置换."""
+
     model_config = ConfigDict(frozen=True)
 
     name: str
@@ -40,6 +43,13 @@ class Move(BaseModel):
 
 
 class State(BaseModel):
+    """搜索节点.
+
+    sample: 满足 key_of(sample) == key 的真实 flat 代表态.
+    goal: 是否为最终目标态.
+    accept: 是否作为并查集覆盖的终端 (goal 必须同时为 accept).
+    """
+
     model_config = ConfigDict(frozen=True)
 
     sample: bytes
@@ -48,6 +58,18 @@ class State(BaseModel):
 
 
 class Problem(BaseModel):
+    """一次搜索 / 运行所需的输入.
+
+    n: 阶数, flat 长度为 6*n*n.
+    locked: 生成元必须逐格不动的位置.
+    states: key -> State.
+    moves: 可用操作.
+    key_of: flat -> key 的投影函数.
+    can_follow: 可选, 自定义连续操作约束; 默认同一面不连续.
+    max_half_depth: MITM 半边深度上限.
+    timeout_s: 搜索超时秒数.
+    """
+
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     n: int
@@ -61,6 +83,8 @@ class Problem(BaseModel):
 
 
 class DepthReport(BaseModel):
+    """MITM 单个半边深度的覆盖摘要."""
+
     model_config = ConfigDict(frozen=True)
 
     depth: int
@@ -72,6 +96,8 @@ class DepthReport(BaseModel):
 
 
 class SearchReport(BaseModel):
+    """搜索摘要: 状态 / 生成元 / 深度 / 表项 / 不可达 key."""
+
     model_config = ConfigDict(frozen=True)
 
     state_count: int
@@ -88,6 +114,8 @@ class SearchReport(BaseModel):
 
 
 class SearchResult(BaseModel):
+    """搜索结果: 查表、生成元置换与摘要."""
+
     model_config = ConfigDict(frozen=True)
 
     table: dict[str, tuple[str, ...]]
@@ -96,6 +124,8 @@ class SearchResult(BaseModel):
 
 
 class VerifyReport(BaseModel):
+    """查表校验结果: 表项数、通过数、失败 key、最大跳数."""
+
     model_config = ConfigDict(frozen=True)
 
     entries: int
@@ -105,6 +135,8 @@ class VerifyReport(BaseModel):
 
 
 class RunResult(BaseModel):
+    """运行时应用结果: 状态轨迹、操作名、段数、起止 key."""
+
     model_config = ConfigDict(frozen=True)
 
     states: tuple[bytes, ...]
@@ -120,6 +152,15 @@ class RunResult(BaseModel):
 
 
 def apply_flat(flat: bytes, perm: Perm) -> bytes:
+    """按 sticker 置换重排 flat.
+
+    Args:
+        flat: 原始状态.
+        perm: 完整 flat 置换, 满足 new[i] = old[perm[i]].
+
+    Returns:
+        重排后的状态.
+    """
     return bytes(flat[i] for i in perm)
 
 
@@ -129,6 +170,14 @@ def compose_perm(p: Perm, q: Perm) -> Perm:
 
 
 def inverse_perm(p: Perm) -> Perm:
+    """求置换的逆.
+
+    Args:
+        p: 完整 flat 置换.
+
+    Returns:
+        满足 inverse_perm(p)[p[i]] == i 的逆置换.
+    """
     q = [0] * len(p)
     for i, v in enumerate(p):
         q[v] = i
@@ -136,6 +185,7 @@ def inverse_perm(p: Perm) -> Perm:
 
 
 def _can_follow(problem: Problem, prev_name: str | None, next_name: str) -> bool:
+    """判断两个连续操作是否允许; 默认禁止同一面连续."""
     if prev_name is None:
         return True
     if problem.can_follow is not None:
@@ -144,15 +194,18 @@ def _can_follow(problem: Problem, prev_name: str | None, next_name: str) -> bool
 
 
 def _signature(problem: Problem, perm: Perm) -> tuple[int, ...]:
+    """生成元在 locked 位置上的像, 用于 MITM 半边拼接."""
     return tuple(perm[i] for i in problem.locked)
 
 
 def _requirement(problem: Problem, perm: Perm) -> tuple[int, ...]:
+    """与当前半边拼接后 locked 不动的逆像签名."""
     inv = inverse_perm(perm)
     return tuple(inv[i] for i in problem.locked)
 
 
 def _identity_signature(problem: Problem) -> tuple[int, ...]:
+    """locked 位置逐格不动的目标签名."""
     return tuple(problem.locked)
 
 
@@ -237,6 +290,7 @@ class _UnionFind[T: Hashable]:
     """每个集合记录包含的终端数, 只在合并时更新覆盖进度."""
 
     def __init__(self, nodes: Iterable[T], terminals: Iterable[T]) -> None:
+        """初始化并查集, 记录每个集合的终端数和总覆盖进度."""
         self.parent: dict[T, T] = {n: n for n in nodes}
         self.size: dict[T, int] = {n: 1 for n in self.parent}
         self.term: dict[T, int] = {n: 0 for n in self.parent}
@@ -250,12 +304,14 @@ class _UnionFind[T: Hashable]:
         self.merges = 0
 
     def find(self, x: T) -> T:
+        """查找根节点, 并做路径压缩."""
         while self.parent[x] != x:
             self.parent[x] = self.parent[self.parent[x]]
             x = self.parent[x]
         return x
 
     def union(self, a: T, b: T) -> bool:
+        """按大小合并两个集合, 返回是否真的发生合并."""
         ra, rb = self.find(a), self.find(b)
         if ra == rb:
             return False
@@ -280,6 +336,11 @@ class _UnionFind[T: Hashable]:
 
 
 def _validate(problem: Problem) -> None:
+    """检查 Problem 的置换、状态投影、goal/accept 与深度约束.
+
+    Raises:
+        ValueError: 输入不合法.
+    """
     flat_len = 6 * problem.n * problem.n
     if not problem.states:
         raise ValueError("states 不能为空")
@@ -328,6 +389,11 @@ def _dijkstra(
     goals: list[str],
     accepted: list[tuple[Perm, Seq, dict[str, str]]],
 ) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+    """从多个 goal 反向 Dijkstra.
+
+    Returns:
+        (每个 key 到最近 goal 的步数, key -> (下一跳 key, 生成元下标)).
+    """
     invs = [{b: a for a, b in mp.items()} for _, _, mp in accepted]
     dist: dict[str, int] = {k: INF for k in problem.states}
     nxt: dict[str, tuple[str, int]] = {}
@@ -353,6 +419,18 @@ def _dijkstra(
 
 
 def search(problem: Problem) -> SearchResult:
+    """执行 MITM 生成元搜索并生成最短查表.
+
+    Args:
+        problem: 阶段搜索输入.
+
+    Returns:
+        查表、生成元置换和搜索摘要.
+
+    Raises:
+        RuntimeError: 达到半边深度上限仍未覆盖全部 accept 状态.
+        TimeoutError: 超过 timeout_s.
+    """
     _validate(problem)
     start_time = time.monotonic()
 
@@ -522,6 +600,7 @@ def _reachable_states(
     starts: Iterable[bytes],
     generator_perms: Iterable[tuple[int, ...]],
 ) -> set[bytes]:
+    """从起点出发, 用生成元枚举可达的真实 flat 集合."""
     perms = tuple(generator_perms)
     seen = set(starts)
     stack = list(seen)
@@ -592,6 +671,20 @@ def run(
     table: dict[str, tuple[str, ...]],
     flat: bytes,
 ) -> RunResult:
+    """按查表从 flat 起点逐段应用, 直到 goal.
+
+    Args:
+        problem: 提供 moves, states 和 key_of.
+        table: key -> 下一段操作名.
+        flat: 初始状态.
+
+    Returns:
+        状态轨迹、操作名、段数与起止 key.
+
+    Raises:
+        ValueError: 起点 key 不在 states 或查表中.
+        RuntimeError: 查表过程中出现未知 key 或循环异常.
+    """
     perm_by_name = {m.name: m.perm for m in problem.moves}
     start_key = problem.key_of(flat)
     if start_key not in problem.states:
