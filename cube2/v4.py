@@ -7,9 +7,9 @@
 #   4 个顶角回到正确位置 -> 2 阶完成.
 #
 # 原理:
-#   v4_pre.py 搜索保持 fixed 12 格不动、且 U 集合 (顶面 4 格) 不动的生成元,
-#   在 4! = 24 个顶角置换态上做 Dijkstra, 把「12 格归一化 key -> 下一步操作」
-#   写入 v4.pre.json. 本文件只查表、应用、检查是否全解.
+#   v4_pre.py 用 common.search 搜索 fixed 底层 12 格不动的生成元,
+#   顶角拧转会得到不在 24 个 states 内的 key, 由工具自动拒绝.
+#   本文件只构造轻量 Problem, 调用 common.search.run 应用查表.
 #
 # 运行:
 #   uv run cube2/v4.py
@@ -22,52 +22,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common.colors import (
-    CUBE,
-    FACE_BACK,
-    FACE_FRONT,
-    FACE_LEFT,
-    FACE_RIGHT,
-    FACE_UP,
-)
-from common.cube import Perm, flatten, precompute_ops, unflatten
+from common.colors import CUBE
+from common.cube import flatten, precompute_ops, unflatten
 from common.render import arr_to_3d, show_3ds, show_arr, valid
-from cube2.colors import face_colors
-from cube2.config import N, _idx
+from common.search import Move, Problem, State, run
+from cube2.config import N
 from cube2.moves import OPS
-from cube2.progress import PROGRESS_NAME, is_solved, top_progress
+from cube2.progress import PROGRESS_NAME, top_progress
 from cube2.progress import full_progress as progress
-
-# 顶层几何 (v4 自带)
-TOP_CORNERS = (
-    (_idx(FACE_UP, 0, 0), _idx(FACE_BACK, 0, 1), _idx(FACE_LEFT, 0, 0)),
-    (_idx(FACE_UP, 0, 1), _idx(FACE_BACK, 0, 0), _idx(FACE_RIGHT, 0, 1)),
-    (_idx(FACE_UP, 1, 1), _idx(FACE_FRONT, 0, 1), _idx(FACE_RIGHT, 0, 0)),
-    (_idx(FACE_UP, 1, 0), _idx(FACE_FRONT, 0, 0), _idx(FACE_LEFT, 0, 1)),
-)
-CORNER_POS = tuple(p for tri in TOP_CORNERS for p in tri)
+from cube2.v4_pre import GOAL_KEY, corner_key
+from cube2.v4_pre import OUT_PATH as TABLE_FILE
 
 DEFAULT_INPUT = Path(__file__).with_name("cube_v3.json")
-TABLE_FILE = Path(__file__).with_name("v4.pre.json")
 OUT_JSON = Path(__file__).with_name("cube_v4.json")
 OUT_WEBP = Path(__file__).with_name("cube_v4.webp")
 
 
 def _pd(p: int) -> str:
     return PROGRESS_NAME.get(p, f"progress={p}")
-
-
-def apply_flat(flat: bytes, perm: Perm) -> bytes:
-    return bytes(flat[i] for i in perm)
-
-
-def corner_key(flat: bytes) -> str:
-    """12 位 key: 先用定色结果把实际颜色归一化成面序, 再按 CORNER_POS 取 12 格."""
-    colors = face_colors(flat)
-    if any(c is None for c in colors):
-        raise ValueError("底层未完成, 无法确定全部颜色")
-    color_to_face = {c: f for f, c in enumerate(colors) if c is not None}
-    return "".join(str(color_to_face[flat[pos]]) for pos in CORNER_POS)
 
 
 def load_table(path: Path) -> dict[str, str]:
@@ -96,32 +68,29 @@ def solve(cube: CUBE, table: dict[str, str], *, do_show: bool = False) -> None:
     if top_progress(flat) < 4:
         raise ValueError("v4 需要顶面同色 (v3 完成), 请先运行 v3")
 
-    op_perms = precompute_ops(N, OPS)
-    name_to_idx = {name: i for i, (name, _) in enumerate(OPS)}
-
-    states: list[bytes] = [flat]
-    titles: list[str] = ["init"]
-    all_names: list[str] = []
-    macros = 0
-
     print("[v4] 查表求解顶角 (最后一步)")
     t_start = time.perf_counter()
-    while not is_solved(flat):
-        key = corner_key(flat)
-        ops = table.get(key)
-        if ops is None:
-            raise RuntimeError(f"当前顶角状态不在预计算表中: {key}")
-        names = ops.split()
-        if not names:
-            raise RuntimeError(f"未完成但表中 ops 为空: {key}")
-        for name in names:
-            flat = apply_flat(flat, op_perms[name_to_idx[name]][1])
-            all_names.append(name)
-            states.append(flat)
-            titles.append(f"#{len(all_names)}  {name}")
-        macros += 1
-        if macros > 100:
-            raise RuntimeError("查表循环异常")
+
+    op_perms = precompute_ops(N, OPS)
+    moves = tuple(Move(name=name, perm=tuple(perm)) for name, perm in op_perms)
+    table_ops = {key: tuple(ops.split()) for key, ops in table.items()}
+    table_ops.setdefault(GOAL_KEY, ())
+    states_by_key = {
+        key: State(sample=flat, goal=(key == GOAL_KEY), accept=True) for key in table_ops
+    }
+    problem = Problem(
+        n=N,
+        locked=(),
+        states=states_by_key,
+        moves=moves,
+        key_of=corner_key,
+    )
+    result = run(problem, table_ops, flat)
+    flat = result.states[-1]
+    states = list(result.states)
+    all_names = list(result.ops)
+    titles = ["init"] + [f"#{i}  {name}" for i, name in enumerate(all_names, 1)]
+    macros = result.segments
 
     t_total = time.perf_counter() - t_start
     cur_progress = progress(flat)
